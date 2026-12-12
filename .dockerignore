@@ -12,3 +12,5 @@ __pycache__/
 output/
 # Top-level documents are not needed to run the app.
 *.md
+# Local UI design references
+Talent Scout UI Flow*.html
