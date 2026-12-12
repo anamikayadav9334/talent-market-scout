@@ -115,6 +115,8 @@ PRIMARY_THINKING_LEVEL = "minimal"  # lowest thinking level, for speed and cost
 # One limiter is shared by both models (section 22), so it runs at the primary's lower limit.
 # The fallback's own free limit (about 20 RPM) is higher, so neither limit is ever exceeded.
 LLM_REQUESTS_PER_MINUTE = 5  # VERIFY
+# How often a request waiting for the token bucket checks again (LLM and Adzuna limiters).
+RATE_LIMITER_CHECK_EVERY_S = 0.1
 LLM_TIMEOUT_S = 60
 LLM_MAX_RETRIES = 2  # SDK-level retries for network errors
 LLM_STRUCTURED_ATTEMPTS = 2  # malformed structured output is retried once before the fallback
