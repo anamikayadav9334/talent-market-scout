@@ -175,6 +175,10 @@ class DemandStats(BaseModel):
     share_last_7_days: float
     share_last_30_days: float
     median_age_days: float | None
+    days_covered: float = Field(
+        description="Days back to the oldest relevant posting (at least 1; 0 with none). "
+        "postings_per_week is measured over these days."
+    )
     postings_per_week: float
     distinct_employers: int
     top_employers: list[NameCount]

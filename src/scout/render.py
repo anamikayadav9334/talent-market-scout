@@ -33,6 +33,12 @@ def rate(value: float) -> str:
     return f"{value:.1f}" if value < DECIMALS_BELOW else f"{value:,.0f}"
 
 
+def days(value: float) -> str:
+    """3.03 -> '3.0 days', 29.6 -> '30 days', 1 -> '1 day'."""
+    text = rate(value)
+    return f"{text} day" if float(text) == 1 else f"{text} days"
+
+
 # --- Files ----------------------------------------------------------------------------------
 
 

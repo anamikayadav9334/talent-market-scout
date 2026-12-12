@@ -5,11 +5,12 @@ from typing import Any
 import pytest
 from langchain_core.messages import BaseMessage
 
+import scout.nodes.aggregate as aggregate_node
 from scout.nodes.aggregate import aggregate
 from scout.nodes.write_brief import write_brief
 from scout.schemas import BriefProse, InsightSentence, PostingExtraction, SearchPlan
 from scout.state import initial_state
-from tests.factories import make_posting, make_request
+from tests.factories import FrozenClock, make_posting, make_request
 from tests.fakes import FakeLLM, fake_brief
 
 
@@ -18,9 +19,17 @@ def fake_llm(monkeypatch: pytest.MonkeyPatch) -> FakeLLM:
     return FakeLLM().install(monkeypatch)
 
 
-async def state_after_aggregate(relevant: int = 60, **overrides: Any) -> dict[str, Any]:
+@pytest.fixture(autouse=True)
+def frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """aggregate measures ages from TEST_NOW, the time the test postings are dated against."""
+    monkeypatch.setattr(aggregate_node, "datetime", FrozenClock)
+
+
+async def state_after_aggregate(
+    relevant: int = 60, max_age: int = 20, **overrides: Any
+) -> dict[str, Any]:
     """A state as write_brief sees it, with real MarketStats from aggregate."""
-    postings = [make_posting(number, days_old=number % 20) for number in range(relevant)]
+    postings = [make_posting(number, days_old=number % max_age) for number in range(relevant)]
     for posting in postings:
         posting.salary_min = posting.salary_max = 1_000_000 + posting_number(posting) * 10_000
     rows = [
@@ -96,7 +105,7 @@ async def test_a_sentence_with_a_new_number_is_replaced_by_the_draft(fake_llm: F
     assert brief.insights[0].text.startswith("60 relevant postings")
     assert brief.insights[1].text == "Lots of companies are hiring right now."
     assert brief.summary.startswith("60 relevant Data Analyst postings")
-    assert "2 piece(s) failed the number check" in update["run_notes"][0]
+    assert "2 piece(s) failed the checks" in update["run_notes"][0]
 
 
 async def test_skills_and_titles_outside_the_stats_are_dropped(fake_llm: FakeLLM) -> None:
@@ -162,3 +171,37 @@ async def test_postings_that_could_not_be_analysed_are_not_called_irrelevant(
     assert "none could be analysed" in brief.summary
     assert "No relevant" not in brief.insights[0].text
     assert "0 of 60 postings were analysed." in brief.run_notes.assumptions
+
+
+async def test_a_summary_that_names_no_lead_skill_is_replaced(fake_llm: FakeLLM) -> None:
+    fake_llm.responders[BriefProse] = prose(
+        summary="Plenty of hiring going on. Review the details below.", lead_skills=["SQL"]
+    )
+    brief = (await write_brief(await state_after_aggregate()))["brief"]
+
+    assert brief.summary.endswith("Lead the job ad with Python, SQL.")
+    assert brief.recommendations.lead_skills == ["Python", "SQL"], "the template's own skills"
+
+
+async def test_the_weekly_rate_says_how_many_days_it_covers(fake_llm: FakeLLM) -> None:
+    fake_llm.fail_everything()  # so the brief shows the template's own wording
+    brief = (await write_brief(await state_after_aggregate(max_age=4)))["brief"]
+
+    demand = brief.insights[0].text
+    assert demand.startswith("60 relevant postings going back 3.0 days, about 140 a week")
+    assert "going back 3.0 days, about 140 a week" in brief.summary
+    assert (
+        "The relevant postings go back only 3.0 days of the 30 days searched, so the weekly rate "
+        "is measured over those 3.0 days."
+    ) in brief.run_notes.assumptions, "no 'because' clause: the target was not reached"
+
+
+async def test_a_window_much_shorter_than_the_search_is_explained(fake_llm: FakeLLM) -> None:
+    plan = SearchPlan(title_variants=["Data Analyst", "BI Analyst"], where="Bangalore",
+                      target_count=60)  # fmt: skip
+    brief = (await write_brief(await state_after_aggregate(max_age=4, plan=plan)))["brief"]
+
+    assert (
+        "The relevant postings go back only 3.0 days of the 30 days searched because the search "
+        "stops at the newest 60 postings, so the weekly rate is measured over those 3.0 days."
+    ) in brief.run_notes.assumptions

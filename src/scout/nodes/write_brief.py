@@ -22,9 +22,10 @@ from scout.config import (
     MIN_CANDIDATES,
     RECENT_DAYS_SHORT,
     SALARY_MIN_POSTINGS,
+    SHORT_WINDOW_SHARE,
     SUPPORTED_COUNTRIES,
 )
-from scout.render import count, money, percent, rate
+from scout.render import count, days, money, percent, rate
 from scout.schemas import (
     BriefProse,
     HiringOutlook,
@@ -102,9 +103,9 @@ def insight_drafts(market: MarketStats) -> list[InsightSentence]:
     drafts = [
         draft(
             DEMAND,
-            f"{count(demand.relevant)} relevant postings, about {rate(demand.postings_per_week)} "
-            f"a week; {percent(demand.share_last_7_days)} were posted in the last "
-            f"{RECENT_DAYS_SHORT} days.",
+            f"{count(demand.relevant)} relevant postings going back {days(demand.days_covered)}, "
+            f"about {rate(demand.postings_per_week)} a week; {percent(demand.share_last_7_days)} "
+            f"were posted in the last {RECENT_DAYS_SHORT} days.",
         ),
         employers_draft(market),
     ]
@@ -168,7 +169,7 @@ def template_summary(
     skills: list[str],
 ) -> str:
     """Two or three sentences: how much hiring, what it pays, what to do."""
-    role, days = request.normalised_title, search_plan.max_days_old
+    role, searched = request.normalised_title, search_plan.max_days_old
     if not market.analysed and market.candidates:
         return (
             f"{count(market.candidates)} {role} postings were found in {area}, but none could "
@@ -178,7 +179,7 @@ def template_summary(
     if not market.relevant:
         broader = ", ".join(search_plan.broader_titles) or "a broader job title"
         return (
-            f"No relevant {role} postings were found in {area} over the last {days} days, so "
+            f"No relevant {role} postings were found in {area} over the last {searched} days, so "
             f"this brief has no market figures. Try {broader}, or a wider area."
         )
     salary = market.salary
@@ -190,9 +191,10 @@ def template_summary(
     else:
         pay = "Too few postings state pay to recommend a salary band."
     lead = f" Lead the job ad with {', '.join(skills)}." if skills else ""
+    demand = market.demand
     return (
-        f"{count(market.relevant)} relevant {role} postings were found in {area} over the "
-        f"last {days} days, about {rate(market.demand.postings_per_week)} a week. {pay}{lead}"
+        f"{count(market.relevant)} relevant {role} postings were found in {area}, going back "
+        f"{days(demand.days_covered)}, about {rate(demand.postings_per_week)} a week. {pay}{lead}"
     )
 
 
@@ -286,15 +288,17 @@ def settle_prose(
         + [sentence.text for sentence in template.insight_sentences]
     )
     summary, reason = prose.summary, prose.outlook_reason
-    if not uses_known_numbers(summary, template_text):
-        summary, rejected = template.summary, rejected + 1
+    lead_skills = known_skills(prose.lead_skills, market) or template.lead_skills
+    if not uses_known_numbers(summary, template_text) or not names_a_skill(summary, lead_skills):
+        # The template summary names its own lead skills, so keep those with it.
+        summary, lead_skills, rejected = template.summary, template.lead_skills, rejected + 1
     if not uses_known_numbers(reason, template_text):
         reason, rejected = template.outlook_reason, rejected + 1
     return BriefProse(
         summary=summary.strip(),
         insight_sentences=sentences,
         outlook_reason=reason.strip(),
-        lead_skills=known_skills(prose.lead_skills, market) or template.lead_skills,
+        lead_skills=lead_skills,
         job_title=known_title(prose.job_title, market) or template.job_title,
     ), rejected
 
@@ -302,6 +306,11 @@ def settle_prose(
 def uses_known_numbers(written: str, trusted: str) -> bool:
     """True if the text is not empty and every number in it appears in the trusted text."""
     return bool(written.strip()) and set(NUMBER.findall(written)) <= set(NUMBER.findall(trusted))
+
+
+def names_a_skill(summary: str, lead_skills: list[str]) -> bool:
+    """True if the summary tells the reader what to lead with (or there are no skills)."""
+    return not lead_skills or any(skill.lower() in summary.lower() for skill in lead_skills)
 
 
 def known_skills(chosen: list[str], market: MarketStats) -> list[str]:
@@ -362,7 +371,8 @@ def assumptions(
     search_plan = state["plan"]
     assert search_plan is not None
     notes = [
-        f"Search area: {area}; postings from the last {search_plan.max_days_old} days.",
+        f"Search area: {area}; searched postings from the last {search_plan.max_days_old} days.",
+        *short_window(market, search_plan),
         "Pay is per year; hourly, daily and monthly pay was converted at 2,080 hours, "
         "260 days or 12 months a year. Salaries Adzuna estimated were not used.",
     ]
@@ -394,6 +404,22 @@ def assumptions(
     return notes
 
 
+def short_window(market: MarketStats, search_plan: SearchPlan) -> list[str]:
+    """Say so when the postings cover much less than the date range searched."""
+    covered, searched = market.demand.days_covered, search_plan.max_days_old
+    if not market.relevant or covered >= searched * SHORT_WINDOW_SHARE:
+        return []
+    reason = ""
+    if market.postings_fetched >= search_plan.target_count:
+        reason = (
+            f" because the search stops at the newest {count(search_plan.target_count)} postings"
+        )
+    return [
+        f"The relevant postings go back only {days(covered)} of the {searched} days searched"
+        f"{reason}, so the weekly rate is measured over those {days(covered)}."
+    ]
+
+
 def search_area(search_plan: SearchPlan, request: ParsedRequest) -> str:
     """The area the numbers cover, after any widening: 'Bangalore (within 50 km)'."""
     country = SUPPORTED_COUNTRIES.get(request.country_code, (request.country_code.upper(), ""))[0]
@@ -410,4 +436,4 @@ def describe(prose: BriefProse | None, replaced: int, market: MarketStats) -> st
         return "write_brief: no relevant postings, template brief explains why -> render"
     if prose is None:
         return "write_brief: models unavailable, template prose used -> render"
-    return f"write_brief: model wording used, {replaced} piece(s) failed the number check -> render"
+    return f"write_brief: model wording used, {replaced} piece(s) failed the checks -> render"

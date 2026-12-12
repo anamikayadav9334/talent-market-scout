@@ -221,7 +221,8 @@ BRIEF_RULES = """You write the words of a hiring brief. Every number is already 
 never calculate or invent one.
 
 - summary: 2 or 3 plain sentences for a hiring manager: how much hiring there is, what it
-  pays, and what to do. summary_draft has the facts; improve its wording.
+  pays, and what to do. summary_draft has the facts; improve its wording. End with the action,
+  naming the lead_skills you chose, as summary_draft does ("Lead the job ad with ...").
 - insight_sentences: one sentence for each draft, with the same metric_key, keeping its
   meaning. Copy each number exactly as the draft writes it ("INR 1,250,000", "42%").
 - outlook_reason: one line saying why the given outlook label fits. reason_draft has the

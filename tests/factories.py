@@ -17,6 +17,14 @@ TEST_NOW = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
 FAST_REQUESTS_PER_SECOND = 1000
 
 
+class FrozenClock(datetime):
+    """A datetime whose now() is always TEST_NOW, so ages in tests are exact."""
+
+    @classmethod
+    def now(cls, tz: Any = None) -> "FrozenClock":
+        return cls.fromtimestamp(TEST_NOW.timestamp(), tz=tz or UTC)
+
+
 def make_posting(number: int, days_old: int = 1, title: str = "Data Analyst") -> Posting:
     """A posting with a unique id, created `days_old` days before TEST_NOW."""
     return Posting(

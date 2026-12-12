@@ -50,13 +50,15 @@ def skill_key(name: str) -> str:
 def demand_stats(relevant: list[Posting], now: datetime) -> DemandStats:
     """Volume, freshness and employers among relevant postings."""
     ages = [age_in_days(posting, now) for posting in relevant]
+    covered = days_covered(ages)
     employers = employer_counts(relevant)
     return DemandStats(
         relevant=len(relevant),
         share_last_7_days=share(ages, RECENT_DAYS_SHORT),
         share_last_30_days=share(ages, RECENT_DAYS_LONG),
         median_age_days=statistics.median(ages) if ages else None,
-        postings_per_week=postings_per_week(ages),
+        days_covered=covered,
+        postings_per_week=len(ages) * DAYS_PER_WEEK / covered if covered else 0.0,
         distinct_employers=len(employers),
         top_employers=[
             NameCount(name=name, count=count)
@@ -75,12 +77,9 @@ def share(ages: list[float], days: int) -> float:
     return sum(age <= days for age in ages) / len(ages) if ages else 0.0
 
 
-def postings_per_week(ages: list[float]) -> float:
-    """Relevant postings per week over the period they cover (at least one day)."""
-    if not ages:
-        return 0.0
-    span_days = max(max(ages), MIN_RATE_SPAN_DAYS)
-    return len(ages) * DAYS_PER_WEEK / span_days
+def days_covered(ages: list[float]) -> float:
+    """How far back the postings go: the oldest age, but never less than one day."""
+    return max(max(ages), MIN_RATE_SPAN_DAYS) if ages else 0.0
 
 
 def employer_counts(relevant: list[Posting]) -> Counter[str]:

@@ -13,8 +13,8 @@ from tests.factories import TEST_NOW, make_posting
 def demand(**overrides: Any) -> DemandStats:
     fields: dict[str, Any] = {
         "relevant": 100, "share_last_7_days": 0.5, "share_last_30_days": 1.0,
-        "median_age_days": 6.0, "postings_per_week": 5, "distinct_employers": 5,
-        "top_employers": [],
+        "median_age_days": 6.0, "days_covered": 20.0, "postings_per_week": 5,
+        "distinct_employers": 5, "top_employers": [],
     }  # fmt: skip
     fields.update(overrides)
     return DemandStats(**fields)
@@ -42,12 +42,14 @@ def test_demand_uses_one_utc_clock_for_every_age() -> None:
     assert result.share_last_7_days == 0.5
     assert result.share_last_30_days == 1.0
     assert result.median_age_days == pytest.approx(6.5)
-    assert result.postings_per_week == pytest.approx(4 * 7 / 20)
+    assert result.days_covered == pytest.approx(20)
+    assert result.postings_per_week == pytest.approx(4 * 7 / result.days_covered)
 
 
 def test_postings_per_week_never_divides_by_less_than_a_day() -> None:
     relevant = [make_posting(n, days_old=0) for n in range(10)]
-    assert stats.demand_stats(relevant, TEST_NOW).postings_per_week == 70
+    result = stats.demand_stats(relevant, TEST_NOW)
+    assert (result.days_covered, result.postings_per_week) == (1, 70)
 
 
 def test_employers_skip_unnamed_companies_and_count_postings() -> None:
@@ -67,6 +69,7 @@ def test_employers_skip_unnamed_companies_and_count_postings() -> None:
 def test_no_relevant_postings_give_zeros_not_errors() -> None:
     result = stats.demand_stats([], TEST_NOW)
     assert (result.relevant, result.postings_per_week, result.median_age_days) == (0, 0, None)
+    assert result.days_covered == 0
 
 
 def test_top_titles_group_qualified_titles() -> None:

@@ -179,7 +179,7 @@ def fake_brief(messages: list[BaseMessage]) -> BriefProse:
     """Reuses the drafts' own wording, as a careful model would."""
     data = json.loads(tagged(messages[-1].content, "brief_data"))
     return BriefProse(
-        summary=f"Hiring brief for {data['role']}.",
+        summary=f"Hiring brief for {data['role']}. Lead with {', '.join(data['top_skills'][:3])}.",
         insight_sentences=[
             InsightSentence(metric_key=draft["metric_key"], text=draft["text"])
             for draft in data["insight_drafts"]

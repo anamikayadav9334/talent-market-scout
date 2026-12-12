@@ -91,6 +91,9 @@ EVIDENCE_IDS_PER_INSIGHT = 5  # example posting ids shown under each insight (se
 RECENT_DAYS_SHORT = 7  # "% posted in the last 7 days"
 RECENT_DAYS_LONG = 30  # "% posted in the last 30 days"
 MIN_RATE_SPAN_DAYS = 1  # postings per week is never computed over less than one day
+# When the postings cover less than this share of the searched date range (for example the
+# newest 200 Texas postings span 3 of 30 days), the brief says so next to the weekly rate.
+SHORT_WINDOW_SHARE = 0.5
 INSIGHT_SKILLS = 3  # the top skills that each get their own insight
 LEAD_SKILLS = 3  # skills recommended to lead the job ad with
 
