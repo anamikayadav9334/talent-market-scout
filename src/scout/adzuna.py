@@ -78,7 +78,6 @@ class SearchParams:
     max_results: int
     distance_km: int | None = None
     title_only: bool = False
-    exclude: str | None = None
 
     def query(self) -> dict[str, str | int]:
         """Adzuna query parameters, without credentials."""
@@ -93,8 +92,8 @@ class SearchParams:
             query["where"] = self.where
             if self.distance_km is not None:
                 query["distance"] = self.distance_km
-        if self.exclude:
-            query["what_exclude"] = self.exclude
+        # No what_exclude: Adzuna drops an ad that has the word anywhere in its text, which
+        # lost most relevant ads. clean applies the plan's exclude terms to titles instead.
         return query
 
 

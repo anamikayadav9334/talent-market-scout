@@ -59,7 +59,10 @@ run passed through with the reason it gave for the next step.
   still a heuristic.
 - **Bugs the tests or live runs caught:** a structured answer of `None` that skipped the
   fallback model; a repost missed because of "Inc" vs no suffix; "Oracle" and "Oracle
-  Corporation" counted as two employers. Each was fixed with a failing test first. Variants
+  Corporation" counted as two employers; the model's exclude words sent to Adzuna, which
+  matches them anywhere in an ad, so "sales support" cut Texas software engineer matches from
+  1,283 to 203 (exclusions now apply to titles only, and never to seniority words when every
+  level is wanted). Each was fixed with a failing test first. Variants
   like "JPMorgan Chase Bank, N.A." still split.
 - **Quota and restarts.** At 5 model calls a minute a run takes one to three minutes. Without a
   Groq key there is no second model; intake then falls back to a simple parser and the brief

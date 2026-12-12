@@ -1,9 +1,10 @@
 """The search_jobs tool the model calls to fetch real postings (section 6).
 
-The arguments give the model real choices (a precise title-only search or a broad one,
-excluding wrong job families, a radius), which is what "the model decides how to use the
-tools" means. Postings and their counts go straight into state through a Command; the model
-only ever sees a one-line summary, so bulk data never enters the conversation (P3).
+The arguments give the model real choices (a precise title-only search or a broad one, the
+place, a radius, the result count), which is what "the model decides how to use the tools"
+means. Wrong job families are dropped later by clean, on titles only. Postings and their
+counts go straight into state through a Command; the model only ever sees a one-line
+summary, so bulk data never enters the conversation (P3).
 """
 
 from typing import Annotated
@@ -34,10 +35,6 @@ class SearchJobsArgs(BaseModel):
         description="True matches words in job titles only (precise). False also matches "
         "descriptions (broad).",
     )
-    exclude: str | None = Field(
-        default=None,
-        description="Space-separated words that must not appear, to drop wrong job families.",
-    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -52,7 +49,6 @@ async def search_jobs(
     config: RunnableConfig,
     distance_km: int | None = None,
     title_only: bool = False,
-    exclude: str | None = None,
 ) -> Command:
     """Search real job postings on Adzuna. Make one call per title variant; calls run in parallel.
 
@@ -67,7 +63,6 @@ async def search_jobs(
         max_results=max_results,
         distance_km=distance_km,
         title_only=title_only,
-        exclude=exclude,
     )
     offline = config.get("configurable", {}).get("offline", False)
     try:

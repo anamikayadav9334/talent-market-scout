@@ -16,16 +16,11 @@ from scout.config import (
     BROADEN_MAX_DAYS_OLD,
     MAX_TITLE_VARIANTS,
     MIN_TITLE_VARIANTS,
-    SENIORITY_WORDS,
 )
-from scout.nodes.plan import add_title
+from scout.nodes.plan import SENIORITY_PATTERN, add_title
 from scout.schemas import ParsedRequest, SearchPlan
 from scout.state import AgentState
 
-SENIORITY_PATTERN = re.compile(
-    r"(?<!\w)(" + "|".join(re.escape(word) for word in SENIORITY_WORDS) + r")\.?(?!\w)",
-    re.IGNORECASE,
-)
 EMPTY_BRACKETS = re.compile(r"\(\s*\)|\[\s*\]")  # left behind by "Analyst (Senior)"
 
 

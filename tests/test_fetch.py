@@ -72,6 +72,29 @@ async def test_failed_search_becomes_an_error_message_not_a_crash(
     assert "HTTP 401" in result.update["errors"][0]
 
 
+async def test_exclude_words_never_reach_adzuna(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Adzuna's what_exclude drops an ad that has the word anywhere in its text: 'sales
+    support' cut Texas software engineers from 1,283 to 203. clean excludes on titles instead.
+    """
+    queries: list[dict] = []
+    found = fake_fetch(1)
+
+    async def record(params: SearchParams, offline: bool = False) -> SearchResult:
+        queries.append(params.query())
+        return await found(params)
+
+    monkeypatch.setattr(adzuna, "fetch_postings", record)
+    old_habit = tool_call(**SEARCH_ARGS, exclude="sales support")
+    result = await search_jobs.ainvoke(old_habit, config={})
+    assert "errors" not in result.update
+    state = planned_state()
+    state["plan"] = PLAN.model_copy(update={"exclude_terms": ["sales"]})
+    await direct_fetch(state, {"configurable": {}})
+
+    assert len(queries) == 3
+    assert not any("what_exclude" in query for query in queries)
+
+
 def test_guard_pins_country_caps_results_and_drops_unknown_tools() -> None:
     model_reply = AIMessage(
         content="",

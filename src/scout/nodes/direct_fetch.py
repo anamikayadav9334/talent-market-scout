@@ -47,7 +47,6 @@ async def direct_fetch(state: AgentState, config: RunnableConfig) -> dict:
 def planned_searches(search_plan: SearchPlan, request: ParsedRequest) -> list[SearchParams]:
     """One search per title variant, sharing the target count between them."""
     per_title = math.ceil(search_plan.target_count / len(search_plan.title_variants))
-    exclude = " ".join(search_plan.exclude_terms) or None
     return [
         SearchParams(
             title=title,
@@ -56,7 +55,6 @@ def planned_searches(search_plan: SearchPlan, request: ParsedRequest) -> list[Se
             max_days_old=search_plan.max_days_old,
             max_results=per_title,
             distance_km=search_plan.distance_km,
-            exclude=exclude,
         )
         for title in search_plan.title_variants
     ]

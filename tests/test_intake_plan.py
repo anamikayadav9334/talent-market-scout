@@ -4,7 +4,7 @@ import pytest
 
 from scout import config
 from scout.nodes.intake import fallback_intake, intake, settle_request
-from scout.nodes.plan import settle_plan, title_variants
+from scout.nodes.plan import plan, settle_plan, split_exclude_terms, title_variants
 from scout.schemas import QA, Ambiguity, IntakeResult, SearchPlan
 from scout.state import initial_state
 from tests.factories import make_request
@@ -91,3 +91,34 @@ def test_blank_titles_are_skipped_even_for_remote_searches() -> None:
         "Data Analyst remote",
         "BI Analyst remote",
     ]
+
+
+def test_seniority_words_are_not_excluded_when_all_levels_are_wanted() -> None:
+    """Seen live: 'senior lead manager' cut Bangalore data analyst ads from 64 to 6."""
+    terms = ["Senior", "sales", "Sr. Manager", "lead", "data entry"]
+    kept, ignored = split_exclude_terms(terms, make_request())
+    assert kept == ["sales", "data entry"]
+    assert ignored == ["Senior", "Sr. Manager", "lead"]
+
+    draft = SearchPlan(title_variants=["Data Analyst", "BI Analyst"], where="", exclude_terms=terms)
+    assert settle_plan(draft, make_request()).exclude_terms == kept
+
+
+def test_a_requested_level_may_exclude_other_levels() -> None:
+    kept, ignored = split_exclude_terms(["intern", "junior"], make_request(seniority="senior"))
+    assert (kept, ignored) == (["intern", "junior"], [])
+
+
+async def test_plan_note_names_the_exclude_words_it_ignored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeLLM().install(monkeypatch)
+    fake.responders[SearchPlan] = lambda _messages: SearchPlan(
+        title_variants=["Data Analyst", "BI Analyst"], where="", exclude_terms=["senior", "lead"]
+    )
+    state = initial_state("Data Analyst, Bangalore", "demo")
+    state["request"] = make_request()
+    update = await plan(state, {"configurable": {}})
+
+    assert update["plan"].exclude_terms == []
+    assert "ignored exclude words senior, lead (all levels wanted)" in update["run_notes"][0]

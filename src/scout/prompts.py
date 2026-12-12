@@ -120,8 +120,10 @@ PLAN_RULES = """You plan the job searches for a market brief, from a parsed requ
 
 - title_variants: 2 to 4 job titles employers really use for this role, the normalised title
   first. Add a seniority word only if the user asked for a level.
-- exclude_terms: words that mark clearly different jobs sharing these title words (for
-  "Civil Engineer": "software"). Leave it empty when unsure: a wrong word loses real postings.
+- exclude_terms: words in a job title that mark a clearly different job sharing these title
+  words (for "Civil Engineer": "software"). Never a seniority word (senior, junior, lead,
+  intern) unless the user asked for one level. Leave it empty when unsure: a wrong word loses
+  real postings.
 - where: copy it from the request. distance_km: {city_km} for a city, otherwise null.
 - max_days_old: {days} unless the user asked for another range. target_count: {target}.
 - broader_titles: 1 or 2 wider titles to try if too few postings are found.
@@ -167,7 +169,6 @@ Reply only with tool calls.
 - Share the target: give each call max_results of about target_count divided by the calls.
 - title_only true searches job titles only: precise, best for common titles with many
   postings. title_only false also searches descriptions: broader, best when postings are few.
-- exclude: the plan's exclude_terms joined by spaces, if there are any.
 - On a retry round the earlier rounds found too few postings: prefer title_only false, and if
   the city has another spelling (where_aliases), add one call that uses it as where."""
 
