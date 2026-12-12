@@ -1,4 +1,4 @@
-# Talent Market Scout: write-up
+# Talent Market Scout Agent: write-up
 
 ## Architecture
 

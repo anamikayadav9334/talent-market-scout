@@ -45,13 +45,15 @@ def get_graph() -> CompiledStateGraph:
 def main() -> None:
     """Draw the page, perform any queued action, then show where the run is."""
     st.set_page_config(
-        page_title="Talent Market Scout", page_icon=":material/travel_explore:", layout="centered"
+        page_title="Talent Market Scout Agent",
+        page_icon=":material/travel_explore:",
+        layout="centered",
     )
     st.markdown(f"<style>{STYLES.read_text()}</style>", unsafe_allow_html=True)
     graph = get_graph()
     start_session(graph)
 
-    st.title("Talent Market Scout")
+    st.title("Talent Market Scout Agent")
     st.caption("A hiring brief for any role and place, built from real job postings.")
     action = st.session_state.pop("action", None)
     # Once a run starts, the form folds away so the tracker and brief sit near the top on a phone.

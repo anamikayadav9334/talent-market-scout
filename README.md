@@ -1,9 +1,12 @@
-# Talent Market Scout
+# Talent Market Scout Agent
 
-A LangGraph agent that turns a request like **"Data Analyst, Bangalore"** into a hiring brief
-built from real job postings: how much hiring there is, what it pays, which skills employers
-ask for, a hiring outlook, and a recommended title, salary band and lead skills. Every number
-in the brief is computed in Python from postings you can open, and every insight says how
+A human-in-the-loop AI agent, built with LangGraph and LangChain, that turns a hiring request
+into an evidence-backed talent market brief: how many jobs are open, what they pay, which skills
+employers want, and how hard the role will be to hire.
+
+Give it a request like **"Data Analyst, Bangalore"** and it searches real job postings, then
+returns a hiring outlook and a recommended title, salary band and lead skills. Every number in
+the brief is computed in Python from postings you can open, and every insight says how
 confident it is and how many postings back it.
 
 If the request is ambiguous ("Engineer, Texas"), the agent pauses and asks one to three

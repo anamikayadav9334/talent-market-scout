@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "talent-scout"
 version = "0.1.0"
-description = "Talent Market Scout: a LangGraph agent that turns real job postings into a hiring brief."
+description = "Talent Market Scout Agent: a human-in-the-loop AI agent, built with LangGraph and LangChain, that turns a hiring request into an evidence-backed talent market brief."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "langgraph>=1.2,<2",

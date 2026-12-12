@@ -1,1 +1,2 @@
-"""Talent Market Scout: a LangGraph agent that turns real job postings into a hiring brief."""
+"""Talent Market Scout Agent: a human-in-the-loop LangGraph agent that turns a hiring request
+into an evidence-backed talent market brief."""
