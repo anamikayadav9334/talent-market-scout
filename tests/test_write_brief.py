@@ -206,13 +206,15 @@ async def test_the_weekly_rate_spreads_the_postings_over_the_days_searched(
 async def test_a_capped_search_estimates_the_volume_from_adzunas_total(
     fake_llm: FakeLLM,
 ) -> None:
-    """Adzuna counts 1,200 matches; the 120 downloaded hold 60 unique, relevant postings."""
+    """Adzuna counts 600 matches per title. Of the 60 'Data Analyst' downloads, all are unique
+    and relevant; the 60 'BI Analyst' downloads were all duplicates, so 600 are relevant."""
     fake_llm.fail_everything()
     counts = [
         SearchCount(title=title, max_days_old=30, fetched=60, total=600)
         for title in ("Data Analyst", "BI Analyst")
     ]
-    downloaded = [make_posting(number) for number in range(120)]
+    downloaded = [make_posting(number) for number in range(60)]
+    downloaded += [make_posting(number, title="BI Analyst") for number in range(60, 120)]
     state = await state_after_aggregate(search_counts=counts, raw_postings=downloaded)
     brief = (await write_brief(state))["brief"]
 

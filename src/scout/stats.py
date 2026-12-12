@@ -67,25 +67,43 @@ class Volume:
 
 def relevant_volume(
     searches: list[SearchCount],
-    fetched: int,
-    candidates: int,
-    analysed: int,
-    relevant: int,
+    fetched: list[Posting],
+    candidates: list[Posting],
+    analysed_ids: set[str],
+    relevant: list[Posting],
     default_window: int,
 ) -> Volume:
-    """Scale Adzuna's count of matching ads by the downloaded sample's shares.
+    """Scale Adzuna's count of matching ads by each search's own downloaded sample.
 
     A search stops at the newest max_results ads, so a big market's downloads cover only its
-    last few days. Adzuna's total covers the whole range. Of the ads downloaded, the share
-    clean kept (unique, on-title) times the share of analysed ones judged relevant turns that
-    total into relevant ads. When everything was downloaded and analysed, this is exactly the
-    relevant count. Broaden only ever widens the range, so the widest window is the last one.
+    last few days, while Adzuna's total covers the whole range. Each search's total is scaled
+    by the share of its downloads clean kept (unique, on-title) and the share of those
+    analysed that were relevant. Scaling per search matters: a broad 'Engineer' search can
+    match thousands of ads that are mostly other jobs. When everything was downloaded and
+    analysed, the estimate is exactly the relevant count. Broaden only ever widens the date
+    range, so the widest window is the last one.
     """
-    matching = max(sum(search.total for search in searches), fetched)
     window = max(max((search.max_days_old for search in searches), default=default_window), 1)
-    if not (fetched and analysed):
-        return Volume(matching_total=matching, window_days=window, estimated_relevant=0.0)
-    estimate = matching * (candidates / fetched) * (relevant / analysed)
+    totals: Counter[str] = Counter()
+    for search in searches:
+        totals[search.title] += search.total
+    fetched_by = Counter(posting.source_query for posting in fetched)
+    kept_by = Counter(posting.source_query for posting in candidates)
+    analysed_by = Counter(
+        posting.source_query for posting in candidates if posting.id in analysed_ids
+    )
+    relevant_by = Counter(posting.source_query for posting in relevant)
+    overall_share = len(relevant) / analysed_by.total() if analysed_by.total() else 0.0
+
+    matching, estimate = 0, 0.0
+    for title in totals.keys() | fetched_by.keys():
+        title_total = max(totals[title], fetched_by[title])
+        matching += title_total
+        if not fetched_by[title]:
+            continue
+        analysed = analysed_by[title]
+        share = relevant_by[title] / analysed if analysed else overall_share
+        estimate += title_total * kept_by[title] / fetched_by[title] * share
     return Volume(matching_total=matching, window_days=window, estimated_relevant=estimate)
 
 

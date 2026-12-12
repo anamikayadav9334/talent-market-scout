@@ -44,9 +44,11 @@ run passed through with the reason it gave for the next step.
 - **The weekly rate was fragile in busy markets (changed).** Searches stop at the newest ~200
   postings, which in Texas span 3 to 24 days depending on the day. Measuring the rate over
   those days let the outlook flip between runs (Competitive on a 24-day window, Hard to fill
-  on a 6-day one). The rate now scales Adzuna's match count for the whole date range by the
-  share of downloaded ads that were unique and relevant. That is steadier, but it assumes older
-  ads look like the newest ones, and the brief says when the rate is an estimate.
+  on a 6-day one). The rate now scales each search's Adzuna match count for the whole date
+  range by the share of its own downloads that were unique and relevant. A first version used
+  one pooled share, and a live run showed why that is wrong: a broad "Engineer" search matched
+  5,349 of 6,641 Texas ads, mostly other kinds of engineer. The estimate assumes older ads look
+  like the newest ones, and the brief says when the rate is an estimate.
 - **Skills are undercounted.** Adzuna gives about 500 characters of each ad, so SQL shows up
   in only 9% of Bangalore data analyst ads, very likely an undercount. Shares are labelled as
   "mention it in the visible text", and most skill insights come out Low or Medium.

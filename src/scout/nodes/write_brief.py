@@ -443,9 +443,9 @@ def sample_note(market: MarketStats) -> list[str]:
         f"Adzuna lists {count(demand.matching_total)} matching ads for these searches over the "
         f"last {demand.window_days} days (an ad found by two searches counts twice), but only "
         f"the newest {count(market.postings_fetched)} were downloaded. The weekly rate scales "
-        "that count by the share of downloaded ads that were unique, matched the title and "
-        "were judged relevant, which assumes older ads are like newer ones. Skills, salaries "
-        "and employers come from the downloaded postings only."
+        "each search's count by the share of its own downloads that were unique, matched the "
+        "title and were judged relevant, which assumes older ads are like newer ones. Skills, "
+        "salaries and employers come from the downloaded postings only."
     ]
 
 

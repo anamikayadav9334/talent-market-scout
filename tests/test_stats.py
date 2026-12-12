@@ -1,12 +1,13 @@
 """Demand, titles, confidence (section 9) and the deterministic outlook (section 10)."""
 
+from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
 
 from scout import config, stats
 from scout.outlook import outlook_label, outlook_signals
-from scout.schemas import DemandStats, NameCount, SalaryStats, SearchCount, SkillShare
+from scout.schemas import DemandStats, NameCount, Posting, SalaryStats, SearchCount, SkillShare
 from tests.factories import TEST_NOW, make_posting
 
 
@@ -36,16 +37,44 @@ def skill(share: float, name: str = "SQL") -> SkillShare:
 # --- Demand and titles ---------------------------------------------------------------------
 
 
-def searched(total: int, fetched: int, days: int = 30) -> SearchCount:
-    return SearchCount(title="Data Analyst", max_days_old=days, fetched=fetched, total=total)
+def searched(total: int, fetched: int, days: int = 30, title: str = "Data Analyst") -> SearchCount:
+    return SearchCount(title=title, max_days_old=days, fetched=fetched, total=total)
+
+
+@dataclass
+class Downloads:
+    """What the searches downloaded, what clean kept, and what the model analysed and kept."""
+
+    fetched: list[Posting] = field(default_factory=list)
+    kept: list[Posting] = field(default_factory=list)
+    analysed: set[str] = field(default_factory=set)
+    relevant: list[Posting] = field(default_factory=list)
+
+    def add(
+        self, title: str, fetched: int, kept: int, relevant: int, analysed: int | None = None
+    ) -> "Downloads":
+        """One search's downloads: the first `kept` survive clean, the first `relevant` pass."""
+        start = len(self.fetched)
+        postings = [make_posting(start + n, title=title) for n in range(fetched)]
+        self.fetched += postings
+        self.kept += postings[:kept]
+        self.analysed |= {
+            posting.id for posting in postings[: kept if analysed is None else analysed]
+        }
+        self.relevant += postings[:relevant]
+        return self
+
+
+def volume(searches: list[SearchCount], downloads: Downloads, window: int = 30) -> stats.Volume:
+    return stats.relevant_volume(
+        searches, downloads.fetched, downloads.kept, downloads.analysed, downloads.relevant,
+        default_window=window,
+    )  # fmt: skip
 
 
 def everything_fetched(relevant: int) -> stats.Volume:
     """The volume when Adzuna had no more postings than were downloaded and analysed."""
-    return stats.relevant_volume(
-        [searched(relevant, relevant)], fetched=relevant, candidates=relevant,
-        analysed=relevant, relevant=relevant, default_window=30,
-    )  # fmt: skip
+    return volume([searched(relevant, relevant)], Downloads().add("Data Analyst", *[relevant] * 3))
 
 
 def test_demand_uses_one_utc_clock_for_every_age() -> None:
@@ -70,37 +99,55 @@ def test_when_everything_was_fetched_the_rate_spreads_the_postings_over_the_rang
 
 def test_a_capped_search_scales_adzunas_total_by_the_sample_shares() -> None:
     """Seen live: Adzuna had 4,048 Texas matches; only the newest 200 were downloaded."""
-    volume = stats.relevant_volume(
-        [searched(total=4000, fetched=200)], fetched=200, candidates=180, analysed=150,
-        relevant=75, default_window=30,
-    )  # fmt: skip
+    downloads = Downloads().add("Data Analyst", fetched=200, kept=180, relevant=75, analysed=150)
     # 90% of the downloaded ads survive cleaning and half of those analysed are relevant.
-    assert volume == stats.Volume(matching_total=4000, window_days=30, estimated_relevant=1800)
+    assert volume([searched(total=4000, fetched=200)], downloads) == stats.Volume(
+        matching_total=4000, window_days=30, estimated_relevant=1800
+    )
+
+
+def test_each_search_is_scaled_by_its_own_relevance() -> None:
+    """Seen live: a titles-only 'Engineer' search matched 5,349 Texas ads, mostly other kinds
+    of engineer. One pooled share would treat them like the precise search's ads."""
+    searches = [
+        searched(total=1000, fetched=100, title="Software Engineer"),
+        searched(total=5000, fetched=100, title="Engineer"),
+    ]
+    downloads = Downloads().add("Software Engineer", 100, 100, 90).add("Engineer", 100, 100, 20)
+    result = volume(searches, downloads)
+
+    assert result.matching_total == 6000
+    assert result.estimated_relevant == pytest.approx(1000 * 0.9 + 5000 * 0.2), "not 3,300"
 
 
 def test_overlapping_title_searches_are_scaled_down_by_the_duplicates() -> None:
-    """Two titles that each return the same 100 ads: clean keeps 100 of the 200 fetched."""
-    volume = stats.relevant_volume(
-        [searched(100, 100), searched(100, 100)], fetched=200, candidates=100, analysed=100,
-        relevant=100, default_window=30,
-    )  # fmt: skip
-    assert (volume.matching_total, volume.estimated_relevant) == (200, 100)
+    """Two titles that return the same 100 ads: clean keeps the first search's copies."""
+    downloads = Downloads().add("Data Analyst", 100, 100, 100).add("BI Analyst", 100, 0, 0)
+    searches = [searched(100, 100), searched(100, 100, title="BI Analyst")]
+    result = volume(searches, downloads)
+    assert (result.matching_total, result.estimated_relevant) == (200, 100)
+
+
+def test_a_search_with_nothing_analysed_borrows_the_overall_share() -> None:
+    """Its candidates were past the analysis limit, so its own share is unknown."""
+    downloads = Downloads().add("Data Analyst", 100, 100, 50)
+    downloads.add("BI Analyst", 100, 100, 0, analysed=0)
+    searches = [searched(100, 100), searched(100, 100, title="BI Analyst")]
+    assert volume(searches, downloads).estimated_relevant == pytest.approx(50 + 50)
 
 
 def test_the_widest_window_of_a_broadened_search_is_used() -> None:
-    volume = stats.relevant_volume(
-        [searched(5, 5, days=30), searched(12, 12, days=60)], fetched=17, candidates=12,
-        analysed=12, relevant=12, default_window=30,
-    )  # fmt: skip
-    assert volume.window_days == 60
-    assert volume.estimated_relevant == pytest.approx(12)
+    downloads = Downloads().add("Data Analyst", fetched=17, kept=12, relevant=12)
+    result = volume([searched(5, 5, days=30), searched(12, 12, days=60)], downloads)
+    assert result.window_days == 60
+    assert result.estimated_relevant == pytest.approx(12)
 
 
 def test_without_search_counts_the_postings_fetched_and_plan_window_are_used() -> None:
-    volume = stats.relevant_volume(
-        [], fetched=60, candidates=60, analysed=60, relevant=30, default_window=14
+    downloads = Downloads().add("Data Analyst", fetched=60, kept=60, relevant=30)
+    assert volume([], downloads, window=14) == stats.Volume(
+        matching_total=60, window_days=14, estimated_relevant=30
     )
-    assert volume == stats.Volume(matching_total=60, window_days=14, estimated_relevant=30)
 
 
 def test_employers_skip_unnamed_companies_and_count_postings() -> None:
@@ -135,28 +182,19 @@ def test_one_employer_with_and_without_a_company_suffix_counts_once() -> None:
 
 
 def test_no_relevant_postings_give_zeros_not_errors() -> None:
-    nothing = stats.relevant_volume(
-        [searched(0, 0)], fetched=0, candidates=0, analysed=0, relevant=0, default_window=30
-    )
-    result = stats.demand_stats([], TEST_NOW, nothing)
+    result = stats.demand_stats([], TEST_NOW, volume([searched(0, 0)], Downloads()))
     assert (result.relevant, result.postings_per_week, result.median_age_days) == (0, 0, None)
     assert result.estimated_relevant == 0
 
 
 def test_a_zero_day_search_never_divides_by_zero() -> None:
-    volume = stats.relevant_volume(
-        [searched(5, 5, days=0)], fetched=5, candidates=5, analysed=5, relevant=5,
-        default_window=30,
-    )  # fmt: skip
-    assert volume.window_days == 1
+    downloads = Downloads().add("Data Analyst", 5, 5, 5)
+    assert volume([searched(5, 5, days=0)], downloads).window_days == 1
 
 
 def test_postings_none_could_analyse_give_no_estimate() -> None:
-    volume = stats.relevant_volume(
-        [searched(500, 200)], fetched=200, candidates=150, analysed=0, relevant=0,
-        default_window=30,
-    )  # fmt: skip
-    assert volume.estimated_relevant == 0
+    downloads = Downloads().add("Data Analyst", fetched=200, kept=150, relevant=0, analysed=0)
+    assert volume([searched(500, 200)], downloads).estimated_relevant == 0
 
 
 def test_top_titles_group_qualified_titles() -> None:

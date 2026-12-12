@@ -42,10 +42,10 @@ async def aggregate(state: AgentState) -> dict:
 
     volume = stats.relevant_volume(
         state["search_counts"],
-        fetched=len(state["raw_postings"]),
-        candidates=len(candidates),
-        analysed=analysed,
-        relevant=len(relevant),
+        fetched=state["raw_postings"],
+        candidates=candidates,
+        analysed_ids=set(rows),
+        relevant=relevant,
         default_window=search_plan.max_days_old,
     )
     demand = stats.demand_stats(relevant, now, volume)

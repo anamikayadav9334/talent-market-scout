@@ -70,8 +70,9 @@ flowchart TD
 5. **Analyse in parallel.** The freshest 400 candidates go out in batches of 40 with `Send`.
    Each `analyse_batch` (LLM) judges relevance and extracts seniority and skills per posting.
 6. **Count in Python.** `aggregate` computes every number: demand, salary, skills, employers,
-   confidence levels and the outlook label. The weekly rate covers the whole date range:
-   Adzuna's match count, scaled by the share of downloaded ads that were unique and relevant. `write_brief` lets the model word the brief, but
+   confidence levels and the outlook label. The weekly rate covers the whole date range: each
+   search's Adzuna match count, scaled by the share of its own downloads that were unique and
+   relevant. `write_brief` lets the model word the brief, but
    accepts a sentence only if every number in it matches Python's figures exactly.
    `render` writes `brief.json`, `brief.md` and `questions.md` and saves your preferences.
 
@@ -214,9 +215,9 @@ each scored 0, 1 or 2 (at or above the first cut-off scores 1, the second scores
   are "share of postings that mention it in the visible text", and the run notes say so.
 - **Volume in busy markets is an estimate.** Each search downloads only the newest postings it
   needs (200 by default), which in a busy market span a few days. Adzuna also reports how many
-  ads match over the whole date range, and the weekly rate scales that count by the share of
-  downloaded ads that were unique and relevant. That assumes older ads look like the newest
-  ones. Skills, salaries and employers still come from the downloaded postings, and the brief
+  ads match over the whole date range, and the weekly rate scales each search's count by the
+  share of its own downloads that were unique and relevant (a broad "Engineer" search matches
+  mostly other kinds of engineer). That assumes older ads look like the newest ones. Skills, salaries and employers still come from the downloaded postings, and the brief
   says when the rate is an estimate.
 - **Salary period** detection is heuristic for ambiguous values (for example, a bare 45 could be
   hourly). Adzuna's own salary estimates are always left out.
