@@ -1,105 +1,105 @@
 {
   "role": "Software Engineer",
   "location": "Texas",
-  "generated_at": "2026-12-12T12:22:59.941860Z",
-  "summary": "There are 119 relevant Software Engineer postings across Texas in the last 30 days, averaging about 275 a week. The middle half of stated salaries is USD 120,086 to USD 160,000 a year. Review the details below to proceed with your hiring plan.",
+  "generated_at": "2026-12-12T12:43:56.912633Z",
+  "summary": "We found 124 relevant Software Engineer postings in Texas over the last 24 days, averaging about 36 a week, with the middle half of salaries ranging from USD 131,188 to USD 158,250 annually. Review the insights to align your expectations before starting your search. Lead the job ad with .NET, AWS, Java.",
   "insights": [
     {
-      "text": "119 relevant postings, about 275 a week; 100% were posted in the last 7 days.",
+      "text": "124 relevant postings going back 24 days, about 36 a week; 81% were posted in the last 7 days.",
       "confidence": "High",
-      "n_postings": 119,
+      "n_postings": 124,
       "metric_key": "demand",
       "evidence_ids": [
+        "6001153349",
+        "6001153333",
+        "6001140569",
         "6001012042",
-        "6000995570",
-        "6000941590",
-        "6000939609",
-        "6000935031"
+        "6000943003"
       ]
     },
     {
-      "text": "64 employers are hiring; Oracle has the most postings (11).",
+      "text": "66 employers are hiring; DataAnnotation has the most postings (14).",
       "confidence": "High",
-      "n_postings": 119,
+      "n_postings": 124,
       "metric_key": "employers",
       "evidence_ids": [
-        "6001012042",
+        "6001153349",
         "6000451682",
-        "6000570381",
-        "5999235839",
-        "6000759432"
+        "5998545403",
+        "6001140569",
+        "5999235839"
       ]
     },
     {
-      "text": "The median stated salary is USD 140,000 a year; the middle half pay USD 120,086 to USD 160,000, from 33 postings that state pay (29% of relevant postings).",
-      "confidence": "High",
-      "n_postings": 33,
+      "text": "The median stated salary is USD 140,000 a year; the middle half pay USD 131,188 to USD 158,250, from 26 postings that state pay (25% of relevant postings).",
+      "confidence": "Medium",
+      "n_postings": 26,
       "metric_key": "salary",
       "evidence_ids": [
         "6000451682",
         "6000451685",
         "6000451679",
         "6000451678",
-        "6000570306"
+        "5991790850"
       ]
     },
     {
-      "text": "AWS is asked for in 11% of relevant postings (13).",
+      "text": ".NET is asked for in 7% of relevant postings (9).",
       "confidence": "Low",
-      "n_postings": 119,
+      "n_postings": 124,
+      "metric_key": "skill:.NET",
+      "evidence_ids": [
+        "6000451682",
+        "6000451685",
+        "6000451679",
+        "6000451678",
+        "5998415936"
+      ]
+    },
+    {
+      "text": "AWS is asked for in 6% of relevant postings (8).",
+      "confidence": "Low",
+      "n_postings": 124,
       "metric_key": "skill:AWS",
       "evidence_ids": [
-        "6000775212",
-        "6000583425",
-        "6000570306",
         "6000565021",
-        "6000563872"
+        "6000563872",
+        "6000488072",
+        "6000451682",
+        "6000451685"
       ]
     },
     {
-      "text": "Java is asked for in 8% of relevant postings (10).",
+      "text": "Java is asked for in 6% of relevant postings (7).",
       "confidence": "Low",
-      "n_postings": 119,
+      "n_postings": 124,
       "metric_key": "skill:Java",
       "evidence_ids": [
-        "6000775212",
-        "6000583425",
-        "6000570381",
         "6000563872",
-        "6000488072"
-      ]
-    },
-    {
-      "text": "Spring Boot is asked for in 7% of relevant postings (8).",
-      "confidence": "Low",
-      "n_postings": 119,
-      "metric_key": "skill:Spring Boot",
-      "evidence_ids": [
-        "6000775212",
-        "6000583425",
-        "6000570381",
-        "6000563872",
-        "6000488072"
+        "6000488072",
+        "5999513870",
+        "5998405390",
+        "5988264055"
       ]
     }
   ],
   "recommendations": {
-    "job_title": "Software Engineer",
+    "job_title": "Senior Software Engineer",
     "salary_band": {
-      "low": 120086.5,
-      "high": 160000.0,
+      "low": 131187.5,
+      "high": 158250.0,
       "currency": "USD",
       "period": "annual"
     },
     "lead_skills": [
+      ".NET",
       "AWS",
-      "Java",
-      "Spring Boot"
+      "Java"
     ]
   },
   "outlook": {
     "label": "Competitive",
-    "reason": "64 employers post about 275 roles a week, so candidates have choice."
+    "reason": "66 employers post about 36 roles a week, so candidates have choice."
   },
   "run_notes": {
     "questions_and_answers": [
@@ -112,19 +112,19 @@
         "answer": "The whole state of Texas"
       }
     ],
-    "postings_fetched": 200,
-    "candidates": 180,
-    "relevant": 119,
-    "analysed": 180,
+    "postings_fetched": 172,
+    "candidates": 155,
+    "relevant": 124,
+    "analysed": 155,
     "dropped": {
-      "duplicate id": 7,
-      "duplicate repost": 13,
-      "salary estimated by Adzuna, not stated by the employer": 85,
-      "salary outlier (beyond 1.5 x IQR)": 1
+      "duplicate id": 11,
+      "duplicate repost": 6,
+      "salary estimated by Adzuna, not stated by the employer": 93,
+      "salary outlier (beyond 1.5 x IQR)": 5
     },
     "retries_used": 0,
     "assumptions": [
-      "Search area: Texas; postings from the last 30 days.",
+      "Search area: Texas; searched postings from the last 30 days.",
       "Pay is per year; hourly, daily and monthly pay was converted at 2,080 hours, 260 days or 12 months a year. Salaries Adzuna estimated were not used.",
       "All seniority levels are included.",
       "Skills come from the short extract of each ad the job API shares (about 500 characters), so skill shares understate how often a skill is asked for.",
