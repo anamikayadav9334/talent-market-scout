@@ -1,7 +1,8 @@
 """Save raw Adzuna responses for the two sample requests into tests/fixtures/.
 
 Needs ADZUNA_APP_ID and ADZUNA_APP_KEY. Run from the repo root: python scripts/save_fixture.py
-The saved pages let tests and --offline runs work without calling Adzuna.
+The saved pages let tests and --offline runs work without calling Adzuna. Links are saved
+without Adzuna's tracking parameters, which contain the app id.
 """
 
 import asyncio
@@ -10,7 +11,7 @@ import logging
 from dataclasses import asdict
 
 from scout import config
-from scout.adzuna import AdzunaClient, SearchParams
+from scout.adzuna import AdzunaClient, SearchParams, public_url
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,9 @@ async def save_all() -> None:
     async with AdzunaClient() as client:
         for name, params in FIXTURES.items():
             pages = await client.fetch_pages(params)
+            for page in pages:
+                for result in page.get("results", []):
+                    result["redirect_url"] = public_url(result.get("redirect_url", ""))
             path = FIXTURE_DIR / f"{name}.json"
             path.write_text(json.dumps({"params": asdict(params), "pages": pages}, indent=2))
             results = sum(len(page.get("results", [])) for page in pages)

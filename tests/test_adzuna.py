@@ -38,7 +38,7 @@ def raw_result(number: int, **overrides: Any) -> dict[str, Any]:
         "salary_is_predicted": "0",
         "contract_time": "full_time",
         "description": "SQL &amp; Python, dashboards in Power BI",
-        "redirect_url": f"https://www.adzuna.in/details/{number}",
+        "redirect_url": f"https://www.adzuna.in/details/{number}?utm_medium=api&utm_source=test-id",
     }
     result.update(overrides)
     return result
@@ -71,6 +71,7 @@ def test_maps_raw_results_to_slim_postings() -> None:
     assert posting.salary_is_predicted is True
     assert posting.created.tzinfo is not None
     assert posting.source_query == "Data Analyst"
+    assert posting.url == "https://www.adzuna.in/details/1", "tracking parameters are removed"
 
 
 async def test_fetches_only_the_pages_that_exist(tmp_path: Path) -> None:
@@ -138,3 +139,8 @@ def test_missing_keys_give_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.delenv("ADZUNA_APP_ID")
     with pytest.raises(AdzunaError, match="keys are missing"):
         AdzunaClient()
+
+
+def test_saved_fixtures_hold_no_tracking_ids() -> None:
+    for path in config.PROJECT_ROOT.joinpath("tests", "fixtures").glob("*.json"):
+        assert "utm_source" not in path.read_text(), path.name

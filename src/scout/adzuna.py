@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import diskcache
 import httpx
@@ -244,12 +245,19 @@ def to_posting(raw: dict[str, Any], source_query: str) -> Posting | None:
             salary_is_predicted=str(raw.get("salary_is_predicted", "0")) == "1",
             contract_time=raw.get("contract_time"),
             snippet=_plain_text(raw.get("description", "")),
-            url=raw.get("redirect_url", ""),
+            url=public_url(raw.get("redirect_url", "")),
             source_query=source_query,
         )
     except (KeyError, ValueError, ValidationError) as error:
         logger.info("Skipped a malformed Adzuna result: %s", error)
         return None
+
+
+def public_url(url: str) -> str:
+    """Remove Adzuna's utm_* tracking parameters; utm_source carries our app id."""
+    parts = urlsplit(url)
+    kept = [(key, value) for key, value in parse_qsl(parts.query) if not key.startswith("utm_")]
+    return urlunsplit(parts._replace(query=urlencode(kept)))
 
 
 def _concurrency_limit() -> asyncio.Semaphore:
