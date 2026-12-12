@@ -20,6 +20,20 @@ from scout.schemas import (
     UserPrefs,
 )
 
+# Every Pydantic type stored in AgentState. The checkpointer is given this list explicitly,
+# because LangGraph will stop reading unregistered types back from checkpoints in a future
+# version, which would break resuming a paused run.
+CHECKPOINT_TYPES = (
+    UserPrefs,
+    ParsedRequest,
+    QA,
+    SearchPlan,
+    Posting,
+    PostingExtraction,
+    MarketStats,
+    MarketBrief,
+)
+
 
 class AgentState(TypedDict):
     """Typed state shared by every node. Comments name each field's writer."""

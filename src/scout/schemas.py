@@ -85,7 +85,11 @@ class SearchPlan(BaseModel):
     )
     exclude_terms: list[str] = Field(default_factory=list)
     where: str = Field(description="City or region; empty for country-wide or remote.")
-    distance_km: int = Field(default=config.CITY_DISTANCE_KM, ge=0)
+    distance_km: int | None = Field(
+        default=config.CITY_DISTANCE_KM,
+        ge=0,
+        description="Radius around a city. None for a region, country or remote search.",
+    )
     max_days_old: int = Field(default=config.DEFAULT_MAX_DAYS_OLD, ge=1)
     target_count: int = Field(default=config.TARGET_COUNT, ge=1)
     broader_titles: list[str] = Field(default_factory=list, description="Used on broaden retry 1.")

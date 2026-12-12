@@ -1,11 +1,14 @@
-"""Schema rules other code relies on: plan validation and the per-posting skill limit."""
+"""Schema rules other code relies on: plan validation, skill limit, checkpoint registration."""
+
+from types import UnionType
+from typing import Annotated, Union, get_args, get_origin, get_type_hints
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from scout import config
 from scout.schemas import PostingExtraction, SearchPlan
-from scout.state import AgentState, initial_state
+from scout.state import CHECKPOINT_TYPES, AgentState, initial_state
 
 
 def test_search_plan_rejects_too_few_title_variants() -> None:
@@ -32,3 +35,21 @@ def test_extra_skills_are_trimmed_not_rejected() -> None:
 def test_initial_state_sets_every_field() -> None:
     state = initial_state("Data Analyst, Bangalore", "demo")
     assert set(state) == set(AgentState.__annotations__)
+
+
+def pydantic_types_in(annotation: object) -> set[type]:
+    """Every Pydantic model inside a type hint such as list[Posting] or Posting | None."""
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return {annotation}
+    if get_origin(annotation) in (Annotated, Union, UnionType, list, dict):
+        found: set[type] = set()
+        for argument in get_args(annotation):
+            found |= pydantic_types_in(argument)
+        return found
+    return set()
+
+
+def test_every_state_model_is_registered_with_the_checkpointer() -> None:
+    hints = get_type_hints(AgentState, include_extras=True)
+    in_state = set().union(*(pydantic_types_in(hint) for hint in hints.values()))
+    assert in_state == set(CHECKPOINT_TYPES)
