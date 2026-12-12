@@ -1,0 +1,117 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore (within 25 km)",
+  "generated_at": "2026-12-12T12:20:40.104183Z",
+  "summary": "We found 44 relevant Data Analyst postings in Bangalore (within 25 km) over the last 30 days, averaging about 10 per week. The middle half of stated salaries ranges from INR 1,100,000 to INR 1,450,000 annually. You should proceed with your hiring process using these market insights.",
+  "insights": [
+    {
+      "text": "44 relevant postings, about 10 a week; 30% were posted in the last 7 days.",
+      "confidence": "Medium",
+      "n_postings": 44,
+      "metric_key": "demand",
+      "evidence_ids": [
+        "6000805333",
+        "6000805227",
+        "6000804540",
+        "5997996462",
+        "5996767200"
+      ]
+    },
+    {
+      "text": "39 employers are hiring; Eurofins GSC IT DC has the most postings (3).",
+      "confidence": "Medium",
+      "n_postings": 44,
+      "metric_key": "employers",
+      "evidence_ids": [
+        "5988869393",
+        "5996767200",
+        "5993356835",
+        "5964494066",
+        "6000805333"
+      ]
+    },
+    {
+      "text": "The median stated salary is INR 1,100,000 a year; the middle half pay INR 1,100,000 to INR 1,450,000, from 5 postings that state pay (11% of relevant postings).",
+      "confidence": "Low",
+      "n_postings": 5,
+      "metric_key": "salary",
+      "evidence_ids": [
+        "5964494066",
+        "5963084588",
+        "5997996462",
+        "5987233012",
+        "5967974292"
+      ]
+    },
+    {
+      "text": "SQL is asked for in 9% of relevant postings (4).",
+      "confidence": "Low",
+      "n_postings": 44,
+      "metric_key": "skill:SQL",
+      "evidence_ids": [
+        "6000805227",
+        "5996767200",
+        "5983734064",
+        "5979867013"
+      ]
+    },
+    {
+      "text": "Artificial Intelligence is asked for in 5% of relevant postings (2).",
+      "confidence": "Low",
+      "n_postings": 44,
+      "metric_key": "skill:Artificial Intelligence",
+      "evidence_ids": [
+        "5988869393",
+        "5988869388"
+      ]
+    },
+    {
+      "text": "Power BI is asked for in 5% of relevant postings (2).",
+      "confidence": "Low",
+      "n_postings": 44,
+      "metric_key": "skill:Power BI",
+      "evidence_ids": [
+        "5996767200",
+        "5983734064"
+      ]
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "salary_band": {
+      "low": 1100000.0,
+      "high": 1450000.0,
+      "currency": "INR",
+      "period": "annual"
+    },
+    "lead_skills": [
+      "SQL",
+      "Artificial Intelligence",
+      "Power BI"
+    ]
+  },
+  "outlook": {
+    "label": "Favourable",
+    "reason": "Demand is moderate (about 10 postings a week from 39 employers), so a fair offer should attract candidates."
+  },
+  "run_notes": {
+    "questions_and_answers": [],
+    "postings_fetched": 70,
+    "candidates": 66,
+    "relevant": 44,
+    "analysed": 66,
+    "dropped": {
+      "duplicate id": 3,
+      "duplicate repost": 1
+    },
+    "retries_used": 0,
+    "assumptions": [
+      "Search area: Bangalore (within 25 km); postings from the last 30 days.",
+      "Pay is per year; hourly, daily and monthly pay was converted at 2,080 hours, 260 days or 12 months a year. Salaries Adzuna estimated were not used.",
+      "All seniority levels are included.",
+      "Skills come from the short extract of each ad the job API shares (about 500 characters), so skill shares understate how often a skill is asked for.",
+      "The outlook reads demand from postings; it cannot see how many candidates exist."
+    ],
+    "errors": []
+  }
+}
