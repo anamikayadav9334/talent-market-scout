@@ -1,8 +1,9 @@
 """Streamlit entry point (section 17): request form, live step tracker, pause cards, brief view.
 
 Session state holds thread_id, phase (input, paused, done or error), interrupt_payload, the
-tracker, the finished result and runs_used. Buttons only queue an action; perform() runs it
-here, one asyncio.run per user action, and every resume reuses the same thread_id.
+tracker, the finished result, runs_used and request_label (the request as typed, for the
+header). Buttons only queue an action; perform() runs it here, one asyncio.run per user
+action, and every resume reuses the same thread_id.
 """
 
 import asyncio
@@ -35,9 +36,6 @@ SESSION_DEFAULTS: dict[str, Any] = {
     "runs_used": 0,
     "request_label": "",  # the request as typed, for the header while its run is open
 }
-# The request card is drawn only on the first screen. Streamlit forgets a widget's value when
-# the widget is not drawn, so these are saved again on every run to outlive the other screens.
-KEPT_FIELDS = ("request_text", "seniority", "work_mode", "currency", "user_name")
 
 
 @st.cache_resource
@@ -64,6 +62,8 @@ def main() -> None:
     action = st.session_state.pop("action", None)
     if action is not None and not ready_to_run(action):
         action = None
+    if action is not None or st.session_state["phase"] != "input":
+        inputs.keep_fields()  # this run does not draw the request card
     inputs.page_header(header_note(running=action is not None))
     if action is not None:
         perform(graph, action)
@@ -128,9 +128,6 @@ def start_session(graph: CompiledStateGraph) -> None:
     """Fill in session defaults once, and pre-fill the saved currency for the current name."""
     for key, value in SESSION_DEFAULTS.items():
         st.session_state.setdefault(key, value)
-    for key in KEPT_FIELDS:
-        if key in st.session_state:
-            st.session_state[key] = st.session_state[key]
     if "currency" not in st.session_state:
         prefill_currency(graph)
 

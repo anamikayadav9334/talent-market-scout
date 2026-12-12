@@ -19,6 +19,8 @@ ANY = "Any"  # the seniority and work mode option meaning no preference
 SENIORITY_OPTIONS = ["Junior", "Mid", "Senior", "Lead"]
 WORK_MODES = ["On-site", "Remote"]
 EXAMPLES = ("Data Analyst, Bangalore", "Engineer, Texas")
+# The request card's fields, kept while the other screens are shown (see keep_fields)
+KEPT_FIELDS = ("request_text", "seniority", "work_mode", "currency", "user_name")
 PRODUCT_NAME = "Talent Market Scout Agent"
 TAGLINE = "Market briefs from real job postings"
 HEADLINE = "Know the market before you hire."
@@ -138,11 +140,24 @@ RUNNING_HEADING = (
 )  # drawn with the live tracker, above it, while a run streams
 
 
+def keep_fields() -> None:
+    """Save the request card's fields again, so they outlive a run that does not draw the card.
+
+    Streamlit forgets a widget's value on a run that does not draw it. A saved value is also sent
+    back to the browser, which would wipe a request typed but not yet sent, so the request screen
+    itself never calls this.
+    """
+    for key in KEPT_FIELDS:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
+
 def start_over() -> None:
-    """New brief button: back to the request card, keeping what was typed in it."""
+    """New brief button: back to the request card, which shows what was typed in it."""
     st.session_state.update(
         phase="input", interrupt_payload=None, tracker=None, result=None, error=None, error_notes=[]
     )
+    keep_fields()  # the browser dropped these fields with the last screen: send them back
 
 
 def queue_start() -> None:
@@ -175,9 +190,9 @@ def preference(option: str | None) -> str | None:
 def compose_request(choices: RequestChoices, saved_currency: str | None) -> str:
     """'Data Analyst, Bangalore. Seniority: senior. Remote roles only. Salaries in USD.'
 
-    The chips are written into the request text, so intake stays the one place that reads a
-    request (section 19). The local currency is spelled out only when a saved currency would
-    otherwise apply, so choosing it really switches back.
+    The dropdown choices are written into the request text, so intake stays the one place that
+    reads a request (section 19). The local currency is spelled out only when a saved currency
+    would otherwise apply, so choosing it really switches back.
     """
     parts = [choices.text.strip().rstrip(".")]
     if choices.seniority:

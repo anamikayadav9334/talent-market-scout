@@ -86,6 +86,23 @@ def test_new_brief_returns_to_the_request_card_with_its_choices(fake_services: F
     assert app.text_input(key="user_name").value == "Luck", "kept while the brief was shown"
     assert app.selectbox(key="work_mode").value == "Remote"
     assert app.selectbox(key="seniority").value == "Any", "an unset level still reads Any"
+    # The browser dropped these fields with the brief: they must be sent back, not just kept.
+    assert app.text_input(key="request_text").proto.set_value
+    assert app.text_input(key="user_name").proto.set_value
+    assert app.selectbox(key="work_mode").proto.set_value
+
+
+def test_request_screen_reruns_leave_unsent_typing_alone(fake_services: FakeLLM) -> None:
+    """Changing a dropdown reruns the app while the request is typed but not sent. The rerun must
+    not push the stored value into the form fields, or the browser wipes the typing."""
+    app = open_app()
+    app.selectbox(key="seniority").set_value("Senior").run()
+
+    assert not app.exception
+    for key in ("request_text", "user_name"):
+        assert not app.text_input(key=key).proto.set_value, key
+    for key in ("seniority", "work_mode", "currency"):
+        assert not app.selectbox(key=key).proto.set_value, key
 
 
 def test_capped_search_labels_the_postings_tile_as_analysed(
@@ -124,6 +141,14 @@ def test_ambiguous_request_pauses_for_answers_then_resumes(fake_services: FakeLL
         "Austin",
     ]
     assert app.session_state["runs_used"] == 1, "answering a pause is not a new run"
+
+
+def test_empty_request_asks_for_one_and_spends_no_run(fake_services: FakeLLM) -> None:
+    app = start(open_app(), "   ")
+
+    assert app.session_state["phase"] == "input"
+    assert app.session_state["runs_used"] == 0
+    assert any("Type a role and a place first" in str(block.value) for block in app.markdown)
 
 
 def test_plan_card_approves_and_edits(
