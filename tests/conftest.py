@@ -1,8 +1,21 @@
-"""Guards shared by every test: no real model keys and fake Adzuna keys, unless marked live."""
+"""Guards shared by every test: no real model keys and fake Adzuna keys, unless marked live,
+and brief files written to a temporary folder instead of the repo."""
+
+from pathlib import Path
 
 import pytest
 
+import scout.nodes.render as render_node
 from scout import config
+
+
+@pytest.fixture(autouse=True)
+def output_in_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """render writes brief files under a temporary folder, never under output/."""
+    folder = tmp_path / "output"
+    monkeypatch.setattr(render_node, "OUTPUT_DIR", folder)
+    return folder
+
 
 MODEL_KEYS = {"GOOGLE_API_KEY", "GROQ_API_KEY"}
 

@@ -1,10 +1,11 @@
 """Command-line runner: start a request, answer any pause on stdin, print the brief.
 
-Usage: python cli.py "Data Analyst, Bangalore" [--offline] [--user NAME] [--approve-plan]
-       [--verbose]
+Usage: python cli.py "Data Analyst, Bangalore" [--offline] [--user NAME] [--out FOLDER]
+       [--approve-plan] [--verbose]
 
 --offline replays the saved Adzuna responses in tests/fixtures, so no Adzuna key is needed
 (the models still need a key). --user picks whose saved preferences are read and written.
+--out chooses the folder for brief.json, brief.md and questions.md (default: output/...).
 
 Each user action is one asyncio.run(...), the same way the Streamlit app calls the graph,
 and every resume uses the same thread_id so the run continues where it paused.
@@ -23,6 +24,7 @@ from langgraph.types import Command
 
 from scout import config
 from scout.graph import build_graph, make_persistence
+from scout.render import brief_markdown
 from scout.state import initial_state
 
 logger = logging.getLogger("scout.cli")
@@ -41,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
             "thread_id": str(uuid.uuid4()),
             "require_plan_approval": args.approve_plan,
             "offline": args.offline,
+            "output_dir": args.out,
         },
         "max_concurrency": config.ANALYSE_MAX_CONCURRENCY,
     }
@@ -72,6 +75,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--user", default=config.DEFAULT_USER_ID, help="whose saved preferences to use"
     )
+    parser.add_argument("--out", help="folder for the brief files (default: output/...)")
     parser.add_argument("--verbose", action="store_true", help="show progress logs")
     return parser.parse_args(argv)
 
@@ -109,12 +113,14 @@ def ask(prompt: str) -> str:
 
 
 def show_result(final_state: dict[str, Any]) -> None:
-    """Print the decision trail and the brief as JSON."""
-    print("\nRun notes:")
-    for note in final_state["run_notes"]:
+    """Print the decision trail, then the brief as Markdown (the same text as brief.md)."""
+    trail = final_state["run_notes"]
+    print("\nDecision trail:")
+    for note in trail:
         print(f"  - {note}")
-    print("\nBrief:")
-    print(final_state["brief"].model_dump_json(indent=2))
+    postings = {posting.id: posting for posting in final_state["candidates"]}
+    print()
+    print(brief_markdown(final_state["brief"], postings, trail))
 
 
 if __name__ == "__main__":

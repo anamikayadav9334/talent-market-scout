@@ -60,13 +60,14 @@ def recommendation_lines(brief: MarketBrief) -> list[str]:
     if band.low is None or band.high is None:
         pay = "not enough postings state pay to recommend a band"
     else:
-        pay = f"{money(band.low, band.currency)} to {money(band.high, band.currency)} a year"
+        low, high = money(band.low, band.currency), money(band.high, band.currency)
+        pay = f"{low} to {high} a year (middle half of stated salaries)"
     skills = ", ".join(advice.lead_skills) or "none stood out"
     return [
         "## Recommendations",
         "",
         f"- **Job title:** {advice.job_title}",
-        f"- **Salary band:** {pay} (middle half of stated salaries)",
+        f"- **Salary band:** {pay}",
         f"- **Lead with:** {skills}",
         "",
     ]

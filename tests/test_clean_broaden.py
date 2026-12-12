@@ -57,6 +57,18 @@ async def test_clean_removes_the_same_id_and_reposts_of_the_same_job() -> None:
     assert result["dropped"] == {DUPLICATE_ID: 1, DUPLICATE_REPOST: 1}
 
 
+async def test_reposts_match_even_when_the_company_suffix_differs() -> None:
+    first = make_posting(1, title="Analyst Planview Platform Data & Reporting")
+    first.company = "Magna International, Inc"
+    reposted = repost(first, "new-id", company="Magna International")
+    other = repost(first, "pvt-id", company="Magna Technologies Pvt. Ltd.")
+
+    result = await clean(state_for([first, reposted, other]))
+
+    assert [posting.id for posting in result["candidates"]] == [first.id, "pvt-id"]
+    assert result["dropped"] == {DUPLICATE_REPOST: 1}
+
+
 async def test_clean_keeps_close_titles_and_drops_unrelated_ones() -> None:
     titles = ["Senior Data Analyst", "Data Analyst - SQL", "Lead Analyst, Data", "Staff Nurse"]
     postings = [make_posting(number, title=title) for number, title in enumerate(titles)]

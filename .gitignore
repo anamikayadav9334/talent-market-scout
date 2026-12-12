@@ -11,6 +11,9 @@ __pycache__/
 .ruff_cache/
 .cache/
 
+# Briefs from local runs (the committed examples live in samples/)
+output/
+
 # The assignment PDF is never committed
 *.pdf
 

@@ -23,6 +23,11 @@ DUPLICATE_REPOST = "duplicate repost"
 TITLE_MISMATCH = "title does not match the search"
 EXCLUDED_TERM = "title has an excluded term"
 
+# Legal endings that differ between reposts of one job ("Magna International, Inc").
+COMPANY_SUFFIX = re.compile(
+    r"(\s(inc|incorporated|llc|llp|ltd|limited|pvt|private|corp|corporation|co|plc|gmbh))+$"
+)
+
 
 async def clean(state: AgentState) -> dict:
     """Dedupe, then keep postings whose title is close to a searched title."""
@@ -80,7 +85,8 @@ def dedupe(postings: list[Posting]) -> tuple[list[Posting], int, int]:
 def fingerprint(posting: Posting) -> str:
     """norm(title)|norm(company)|norm(city): the same job reposted under a new id."""
     city = (posting.location or "").split(",")[0]
-    return "|".join(norm(part) for part in (posting.title, posting.company or "", city))
+    company = COMPANY_SUFFIX.sub("", norm(posting.company or ""))
+    return "|".join([norm(posting.title), company, norm(city)])
 
 
 def norm(text: str) -> str:

@@ -1,6 +1,7 @@
 """End-to-end runs of the compiled graph on saved fixtures: pauses, resumes, loops, dead ends."""
 
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -168,3 +169,16 @@ async def test_load_prefs_reads_the_store() -> None:
     await run(graph, initial_state("Data Analyst, Bangalore", "asha"), thread)
     state = await final_state(graph, thread)
     assert state["prefs"].currency == "USD"
+
+
+async def test_preferences_saved_by_one_run_are_used_by_the_next(output_in_tmp: Path) -> None:
+    graph = build_graph(*make_persistence())
+    first, second = new_thread(), new_thread()
+
+    await run(graph, initial_state("Data Analyst, Bangalore", "asha"), first)
+    await run(graph, initial_state("Data Analyst, Bangalore", "asha"), second)
+
+    state = await final_state(graph, second)
+    assert state["prefs"].country_code == "in"
+    assert state["run_notes"][0] == "load_prefs: using saved preferences {'country_code': 'in'}"
+    assert len(list(output_in_tmp.glob("*/brief.md"))) == 2, "each run has its own folder"
