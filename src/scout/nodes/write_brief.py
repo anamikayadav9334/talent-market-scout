@@ -97,7 +97,7 @@ def template_prose(
 def insight_drafts(market: MarketStats) -> list[InsightSentence]:
     """One sentence per insight, with every number written exactly as the brief shows it."""
     if not market.relevant:
-        return [draft(DEMAND, "No relevant postings were found, so there are no market figures.")]
+        return [draft(DEMAND, no_data_sentence(market))]
     demand, salary = market.demand, market.salary
     drafts = [
         draft(
@@ -130,6 +130,16 @@ def insight_drafts(market: MarketStats) -> list[InsightSentence]:
     return drafts
 
 
+def no_data_sentence(market: MarketStats) -> str:
+    """Why there are no figures: nothing relevant was found, or nothing could be analysed."""
+    if not market.analysed and market.candidates:
+        return (
+            f"{count(market.candidates)} postings were found but none could be analysed, so "
+            "there are no market figures."
+        )
+    return "No relevant postings were found, so there are no market figures."
+
+
 def employers_draft(market: MarketStats) -> InsightSentence:
     """How many employers are hiring and who is most active."""
     demand = market.demand
@@ -159,6 +169,12 @@ def template_summary(
 ) -> str:
     """Two or three sentences: how much hiring, what it pays, what to do."""
     role, days = request.normalised_title, search_plan.max_days_old
+    if not market.analysed and market.candidates:
+        return (
+            f"{count(market.candidates)} {role} postings were found in {area}, but none could "
+            "be analysed because the language models were unavailable, so this brief has no "
+            "market figures. Please try again later."
+        )
     if not market.relevant:
         broader = ", ".join(search_plan.broader_titles) or "a broader job title"
         return (
@@ -182,8 +198,12 @@ def template_summary(
 
 def template_reason(market: MarketStats) -> str:
     """Why the outlook label fits, from the same signals that chose it."""
-    if not market.relevant:
+    if not market.candidates:
         return "No postings, so no evidence either way."
+    if not market.analysed:
+        return "No postings could be analysed, so no evidence either way."
+    if not market.relevant:
+        return "No relevant postings, so no evidence either way."
     signals, demand = market.outlook_signals, market.demand
     weekly, employers = rate(demand.postings_per_week), count(demand.distinct_employers)
     if market.outlook_label == "Hard to fill":

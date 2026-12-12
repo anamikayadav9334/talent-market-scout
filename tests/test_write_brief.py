@@ -150,3 +150,15 @@ async def test_employer_sentence_reads_well_when_each_has_one_posting(fake_llm: 
     brief = (await write_brief(await state_after_aggregate(relevant=20)))["brief"]
     employers = next(insight for insight in brief.insights if insight.metric_key == "employers")
     assert employers.text == "20 employers are hiring, each with a single posting."
+
+
+async def test_postings_that_could_not_be_analysed_are_not_called_irrelevant(
+    fake_llm: FakeLLM,
+) -> None:
+    state = await state_after_aggregate(extractions=[], failed_batches=[0, 1])
+    brief = (await write_brief(state))["brief"]
+
+    assert brief.summary.startswith("60 Data Analyst postings were found in Bangalore")
+    assert "none could be analysed" in brief.summary
+    assert "No relevant" not in brief.insights[0].text
+    assert "0 of 60 postings were analysed." in brief.run_notes.assumptions

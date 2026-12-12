@@ -1,8 +1,6 @@
 """End-to-end runs of the compiled graph on saved fixtures: pauses, resumes, loops, dead ends."""
 
-import uuid
 from pathlib import Path
-from typing import Any
 
 import pytest
 from langgraph.graph.state import CompiledStateGraph
@@ -12,7 +10,7 @@ from scout import adzuna, config
 from scout.graph import build_graph, make_persistence
 from scout.nodes.load_prefs import PREFS_KEY, prefs_namespace
 from scout.state import initial_state
-from tests.factories import fake_fetch
+from tests.factories import fake_fetch, final_state, new_thread, run
 from tests.fakes import FakeLLM
 
 
@@ -24,32 +22,6 @@ def fake_llm(monkeypatch: pytest.MonkeyPatch) -> FakeLLM:
 @pytest.fixture
 def graph() -> CompiledStateGraph:
     return build_graph(*make_persistence())
-
-
-def new_thread(**configurable: Any) -> dict[str, Any]:
-    """A fresh thread that reads the saved Adzuna fixtures instead of the live API."""
-    return {"configurable": {"thread_id": str(uuid.uuid4()), "offline": True, **configurable}}
-
-
-async def run(
-    graph: CompiledStateGraph, graph_input: Any, thread: dict[str, Any]
-) -> tuple[list[str], tuple]:
-    """Stream one invocation; return the nodes that ran, in order, and any interrupts."""
-    nodes: list[str] = []
-    interrupts: tuple = ()
-    async for part in graph.astream(graph_input, thread, stream_mode="updates", version="v2"):
-        for name, update in part["data"].items():
-            if name == "__interrupt__":
-                interrupts = update
-            else:
-                nodes.append(name)
-    return nodes, interrupts
-
-
-async def final_state(graph: CompiledStateGraph, thread: dict[str, Any]) -> dict[str, Any]:
-    snapshot = await graph.aget_state(thread)
-    assert snapshot.next == (), "the run should have reached END"
-    return snapshot.values
 
 
 async def test_clear_request_reaches_end_without_pausing(graph: CompiledStateGraph) -> None:

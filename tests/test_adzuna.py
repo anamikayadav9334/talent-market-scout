@@ -6,42 +6,15 @@ from typing import Any
 
 import httpx
 import pytest
-from langchain_core.rate_limiters import InMemoryRateLimiter
 
-from scout import adzuna, config
+from scout import config
 from scout.adzuna import AdzunaClient, AdzunaError, SearchParams, postings_from_pages
-
-FAST_REQUESTS_PER_SECOND = 1000
+from tests.factories import make_adzuna_fast, raw_result
 
 
 @pytest.fixture(autouse=True)
-def fast_and_keyed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fake keys, no rate-limit waits and no backoff, so tests are quick and offline."""
-    monkeypatch.setenv("ADZUNA_APP_ID", "test-id")
-    monkeypatch.setenv("ADZUNA_APP_KEY", "test-key")
-    fast_limiter = InMemoryRateLimiter(requests_per_second=FAST_REQUESTS_PER_SECOND)
-    monkeypatch.setattr(adzuna, "_rate_limiter", fast_limiter)
-    monkeypatch.setattr(config, "ADZUNA_BACKOFF_INITIAL_S", 0)
-    monkeypatch.setattr(config, "ADZUNA_BACKOFF_MAX_S", 0)
-
-
-def raw_result(number: int, **overrides: Any) -> dict[str, Any]:
-    """A raw Adzuna result shaped like the real API's."""
-    result = {
-        "id": str(number),
-        "title": "<strong>Data</strong> Analyst",
-        "company": {"display_name": f"Company {number}"},
-        "location": {"display_name": "Bangalore, Karnataka"},
-        "created": "2026-12-01T10:00:00Z",
-        "salary_min": 800000,
-        "salary_max": 1200000,
-        "salary_is_predicted": "0",
-        "contract_time": "full_time",
-        "description": "SQL &amp; Python, dashboards in Power BI",
-        "redirect_url": f"https://www.adzuna.in/details/{number}?utm_medium=api&utm_source=test-id",
-    }
-    result.update(overrides)
-    return result
+def fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    make_adzuna_fast(monkeypatch)
 
 
 def page_of(count: int, start: int, size: int) -> dict[str, Any]:
