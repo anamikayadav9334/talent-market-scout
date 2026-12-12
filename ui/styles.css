@@ -1,0 +1,12 @@
+/* Monochrome design tokens (section 17). Component styles are added with the UI in build step 9.
+   Selectors target data-testid attributes without tag names (section 22, alignment rule 6). */
+:root {
+  --scout-background: #0a0a0a;
+  --scout-surface: #141414;
+  --scout-border: #262626;
+  --scout-text: #fafafa;
+  --scout-muted: #a3a3a3;
+  --scout-radius: 12px;
+  --scout-font-text: "Inter", sans-serif;
+  --scout-font-mono: "JetBrains Mono", monospace;
+}

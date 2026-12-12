@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "talent-scout"
+version = "0.1.0"
+description = "Talent Market Scout: a LangGraph agent that turns real job postings into a hiring brief."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "langgraph>=1.2,<2",
+    "langchain>=1.3,<2",
+    "langchain-core>=1.0,<2",
+    "langchain-google-genai>=4.4,<5",
+    "langchain-groq>=1.1,<2",
+    "pydantic>=2.7,<3",
+    "httpx>=0.27",
+    "tenacity>=9",
+    "rapidfuzz>=3",
+    "diskcache>=5.6",
+    "python-dotenv>=1",
+    "streamlit>=1.66,<2",
+    "altair>=5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scout"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Markdown documents are prose, not code to reformat.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF"]

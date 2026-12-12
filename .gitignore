@@ -1,0 +1,17 @@
+# Virtual environment and secrets
+.venv/
+.env
+.streamlit/secrets.toml
+
+# Python and tool caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.cache/
+
+# The assignment PDF is never committed
+*.pdf
+
+.DS_Store
