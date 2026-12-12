@@ -10,7 +10,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from scout import adzuna, config, routing
+from scout import adzuna, config, routing, state
 from tests.factories import fake_fetch
 from tests.fakes import PLACE_QUESTION, ROLE_QUESTION, FakeLLM
 
@@ -55,14 +55,49 @@ def test_clear_request_shows_the_brief(fake_services: FakeLLM) -> None:
 
     assert not app.exception
     assert app.session_state["phase"] == "done"
-    assert app.text_input(key="request_text").value == "Data Analyst, Bangalore"
-    assert app.expander[0].label == "New request", "the form folds away once a run starts"
+    assert app.session_state["request_label"] == "Data Analyst, Bangalore"
+    assert not app.text_input, "the request card gives way to the brief"
     page = html_text(app)
-    assert "Hiring outlook:" in page
-    assert "is-done" in page and "Writing" in page
-    assert app.metric[0].label == "Relevant postings"
+    assert "Hiring outlook" in page and "Data Analyst" in page
+    assert [panel.label for panel in app.expander][:2] == ["Run notes", "Decision trail"]
+    assert [tile.label for tile in app.metric] == [
+        "Relevant postings",
+        "Median salary (INR a year)",
+        "Middle 50% (INR a year)",
+        "Pay disclosed",
+    ]
     assert app.get("vega_lite_chart"), "the skills chart is drawn"
     assert len(app.get("download_button")) == 2
+
+
+def test_new_brief_returns_to_the_request_card_with_its_choices(fake_services: FakeLLM) -> None:
+    app = open_app()
+    app.text_input(key="user_name").set_value("Luck").run()
+    app.selectbox(key="work_mode").set_value("Remote").run()
+    app.button(key="example_0").click().run()
+    assert app.session_state["phase"] == "done"
+
+    app.button(key="new_brief").click().run()
+
+    assert not app.exception
+    assert app.session_state["phase"] == "input"
+    assert "Know the market before you hire." in html_text(app)
+    assert app.text_input(key="request_text").value == "Data Analyst, Bangalore"
+    assert app.text_input(key="user_name").value == "Luck", "kept while the brief was shown"
+    assert app.selectbox(key="work_mode").value == "Remote"
+    assert app.selectbox(key="seniority").value == "Any", "an unset level still reads Any"
+
+
+def test_capped_search_labels_the_postings_tile_as_analysed(
+    fake_services: FakeLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(adzuna, "fetch_postings", fake_fetch(40, total=400))
+    app = start(open_app(), "Data Analyst, Bangalore")
+
+    assert app.session_state["phase"] == "done"
+    tile = app.metric[0]
+    assert tile.label == "Relevant postings analysed", "the count is a sample, not the market"
+    assert "newest" in tile.help
 
 
 def test_ambiguous_request_pauses_for_answers_then_resumes(fake_services: FakeLLM) -> None:
@@ -70,16 +105,14 @@ def test_ambiguous_request_pauses_for_answers_then_resumes(fake_services: FakeLL
     app.button(key="example_1").click().run()
 
     assert app.session_state["phase"] == "paused"
-    assert "waiting for your answers" in html_text(app)
+    page = html_text(app)
+    assert "Paused · waiting for you" in page and "Round 1 of 2" in page
     labels = [field.label for field in app.text_input]
-    assert ROLE_QUESTION in labels and PLACE_QUESTION in labels
+    assert labels == [f"1. {ROLE_QUESTION}", f"2. {PLACE_QUESTION}"]
 
     thread_id = app.session_state["thread_id"]
-    for field in app.text_input:
-        if field.label == ROLE_QUESTION:
-            field.set_value("software")
-        if field.label == PLACE_QUESTION:
-            field.set_value("Austin")
+    app.text_input[0].set_value("software")
+    app.text_input[1].set_value("Austin")
     next(button for button in app.button if button.label == "Continue").click().run()
 
     assert not app.exception
@@ -110,6 +143,28 @@ def test_plan_card_approves_and_edits(
     assert any("approve_plan: plan edited" in note for note in app.session_state["result"].trail)
 
 
+def test_examples_use_the_dropdown_choices(
+    fake_services: FakeLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    requests: list[str] = []
+    real_initial_state = state.initial_state
+
+    def spy(raw_request: str, user_id: str) -> state.AgentState:
+        requests.append(raw_request)
+        return real_initial_state(raw_request, user_id)
+
+    monkeypatch.setattr(state, "initial_state", spy)
+    app = open_app()
+    seniority = app.selectbox(key="seniority")
+    assert seniority.value == "Any", "no level until one is picked"
+
+    seniority.set_value("Senior").run()
+    app.button(key="example_0").click().run()
+
+    assert not app.exception
+    assert requests == ["Data Analyst, Bangalore. Seniority: senior."]
+
+
 def test_run_limit_disables_new_runs(fake_services: FakeLLM) -> None:
     app = open_app()
     app.session_state["runs_used"] = config.RUNS_PER_SESSION
@@ -127,7 +182,7 @@ def test_currency_is_remembered_for_the_same_name(fake_services: FakeLLM) -> Non
     assert first.session_state["result"].brief.recommendations.salary_band.currency == "USD"
 
     second = open_app()  # a new browser session on the same server
-    assert second.selectbox(key="currency").value == "Local currency"
+    assert second.selectbox(key="currency").value == "Local"
     second.text_input(key="user_name").set_value("luck").run()
     assert second.selectbox(key="currency").value == "USD"
 

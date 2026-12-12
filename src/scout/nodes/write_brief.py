@@ -39,7 +39,7 @@ from scout.schemas import (
     SearchPlan,
 )
 from scout.state import AgentState
-from scout.stats import DEMAND, EMPLOYERS, SALARY, skill_key
+from scout.stats import DEMAND, EMPLOYERS, SALARY, skill_key, volume_is_estimated
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +136,7 @@ def demand_draft(market: MarketStats) -> InsightSentence:
     """How much hiring: counted when every match was downloaded, otherwise estimated."""
     demand = market.demand
     weekly, window = rate(demand.postings_per_week), demand.window_days
-    if sampled(market):
+    if volume_is_estimated(market):
         # No 7-day share here: the downloads are the newest ads, so they are recent by design.
         text = (
             f"Adzuna lists {count(demand.matching_total)} matching ads from the last {window} "
@@ -150,11 +150,6 @@ def demand_draft(market: MarketStats) -> InsightSentence:
             f"{RECENT_DAYS_SHORT} days."
         )
     return draft(DEMAND, text)
-
-
-def sampled(market: MarketStats) -> bool:
-    """True when Adzuna has more matching ads than were downloaded, so volume is estimated."""
-    return market.demand.matching_total > market.postings_fetched
 
 
 def estimate(market: MarketStats) -> str:
@@ -214,7 +209,7 @@ def template_summary(
         pay = "Too few postings state pay to recommend a salary band."
     lead = f" Lead the job ad with {', '.join(skills)}." if skills else ""
     weekly, window = rate(market.demand.postings_per_week), market.demand.window_days
-    if sampled(market):
+    if volume_is_estimated(market):
         volume = (
             f"An estimated {estimate(market)} relevant {role} postings appeared in {area} over "
             f"the last {window} days, about {weekly} a week; the figures below come from the "
@@ -436,7 +431,7 @@ def assumptions(
 
 def sample_note(market: MarketStats) -> list[str]:
     """How the weekly rate was estimated when the searches stopped before the oldest ads."""
-    if not (market.relevant and sampled(market)):
+    if not (market.relevant and volume_is_estimated(market)):
         return []
     demand = market.demand
     return [

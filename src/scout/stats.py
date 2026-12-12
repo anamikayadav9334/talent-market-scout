@@ -33,6 +33,7 @@ from scout.nodes.clean import COMPANY_SUFFIX, norm
 from scout.schemas import (
     Confidence,
     DemandStats,
+    MarketStats,
     NameCount,
     Posting,
     SalaryStats,
@@ -126,6 +127,12 @@ def demand_stats(relevant: list[Posting], now: datetime, volume: Volume) -> Dema
             for name, count in employers.most_common(TOP_EMPLOYERS)
         ],
     )
+
+
+def volume_is_estimated(market: MarketStats) -> bool:
+    """True when Adzuna has more matching ads than were downloaded, so volume is estimated
+    and the relevant count describes the newest downloads, not the whole date range."""
+    return market.demand.matching_total > market.postings_fetched
 
 
 def age_in_days(posting: Posting, now: datetime) -> float:

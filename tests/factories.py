@@ -59,15 +59,15 @@ def make_request(**overrides: Any) -> ParsedRequest:
     return ParsedRequest(**fields)
 
 
-def fake_fetch(per_search: int) -> Callable[..., Awaitable[SearchResult]]:
-    """A stand-in for adzuna.fetch_postings that returns the same few postings every time,
-    as if Adzuna had no more matches than those."""
+def fake_fetch(per_search: int, total: int | None = None) -> Callable[..., Awaitable[SearchResult]]:
+    """A stand-in for adzuna.fetch_postings that returns the same few postings every time.
+    Adzuna reports `total` matches per search, or no more than were returned."""
 
     async def fetch(params: SearchParams, offline: bool = False) -> SearchResult:
         postings = [make_posting(number, title=params.title) for number in range(per_search)]
         counts = SearchCount(
             title=params.title, max_days_old=params.max_days_old, fetched=per_search,
-            total=per_search,
+            total=total or per_search,
         )  # fmt: skip
         return SearchResult(postings=postings, counts=counts)
 

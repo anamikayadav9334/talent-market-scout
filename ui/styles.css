@@ -1,102 +1,485 @@
 /* Monochrome design system (section 17). No colour: emphasis comes from weight, size,
    inversion and spacing. Streamlit parts are styled through data-testid attributes without
-   tag names (section 22, alignment rule 6); everything else uses this app's scout- classes.
-   Inter and JetBrains Mono are loaded by .streamlit/config.toml. */
+   tag names (section 22, alignment rule 6), narrowed to one widget or container by the
+   st-key- class Streamlit gives anything with a key; everything else uses this app's scout-
+   classes. Inter and JetBrains Mono are loaded by .streamlit/config.toml. */
 :root {
   --scout-background: #0a0a0a;
   --scout-surface: #141414;
   --scout-border: #262626;
+  --scout-field-border: #3a3a3a;
+  --scout-placeholder: #8a8a8a;
+  --scout-dashed: #5a5a5a;
+  --scout-ink-muted: #404040;
   --scout-text: #fafafa;
   --scout-muted: #a3a3a3;
   --scout-radius: 12px;
   --scout-font-text: "Inter", sans-serif;
   --scout-font-mono: "JetBrains Mono", monospace;
+  --scout-page-width: 760px;
+  --scout-brief-width: 1080px;
 }
 
-/* --- Streamlit parts ------------------------------------------------------------------- */
-[data-testid="stMetricValue"] {
-  font-family: var(--scout-font-mono);
+/* --- Page frame ------------------------------------------------------------------------ */
+/* The app draws its own header bar, so Streamlit's empty top bar is hidden, the content
+   starts at the very top, and the column is as wide as the design's. */
+[data-testid="stHeader"] {
+  display: none;
 }
-[data-testid="stMetricLabel"] {
+[data-testid="stMain"] {
+  overflow-x: hidden;
+}
+[data-testid="stMainBlockContainer"] {
+  max-width: calc(var(--scout-page-width) + 3rem);
+  padding-top: 0;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+/* The brief is wider, like the design's brief screen. */
+[data-testid="stMainBlockContainer"]:has(.st-key-brief_actions) {
+  max-width: calc(var(--scout-brief-width) + 3rem);
+}
+
+/* --- Header bar, full width on every screen --------------------------------------------- */
+/* Streamlit pulls every markdown block up by 1rem at the bottom; the app's blocks add it back
+   as a bottom margin. The header also rises 1rem over the slot of the style block above it. */
+.scout-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: -1rem calc(50% - 50vw) 1rem;
+  padding: 20px 40px;
+  border-bottom: 1px solid var(--scout-border);
+}
+.scout-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.scout-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--scout-text);
+  color: var(--scout-background);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.scout-tagline {
+  font-family: var(--scout-font-mono);
+  font-size: 12px;
   color: var(--scout-muted);
 }
+
+/* --- Hero ------------------------------------------------------------------------------ */
+.scout-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 72px 0 calc(16px + 1rem);
+}
+[data-testid="stMarkdownContainer"] .scout-hero p {
+  margin: 0;
+}
+[data-testid="stMarkdownContainer"] .scout-eyebrow,
+[data-testid="stMarkdownContainer"] .scout-paused {
+  font-family: var(--scout-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--scout-muted);
+}
+[data-testid="stMarkdownContainer"] .scout-hero h1 {
+  margin: 0;
+  padding: 0;
+  font-size: 52px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  text-wrap: wrap;
+}
+[data-testid="stMarkdownContainer"] .scout-intro {
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--scout-muted);
+}
+
+/* --- Cards with fields: request, clarify and plan ----------------------------------------- */
+.st-key-request_card,
+.st-key-clarify_card,
+.st-key-plan_card,
+.st-key-error_card {
+  padding: 24px;
+  background: var(--scout-surface);
+}
+.st-key-clarify_card {
+  padding: 28px;
+}
+.st-key-request_card [data-testid="stWidgetLabel"] [data-testid="stMarkdownContainer"] {
+  font-size: 12px;
+  color: var(--scout-muted);
+}
+.st-key-request_text [data-testid="stWidgetLabel"] {
+  margin-bottom: 0.5rem;
+}
+.st-key-request_text [data-testid="stWidgetLabel"] [data-testid="stMarkdownContainer"] {
+  font-size: 13px;
+  font-weight: 500;
+}
+.st-key-clarify_card [data-testid="stWidgetLabel"] [data-testid="stMarkdownContainer"] {
+  font-size: 15px;
+  font-weight: 600;
+}
+/* Fields sit darker than their card, with a lighter edge, as in the design. */
+.st-key-request_card [data-testid="stTextInputRootElement"],
+.st-key-request_card [data-testid="stSelectbox"] [role="group"],
+.st-key-clarify_card [data-testid="stTextInputRootElement"],
+.st-key-plan_card [data-testid="stTextInputRootElement"],
+.st-key-plan_card [data-testid="stTextAreaRootElement"],
+.st-key-plan_card [data-testid="stNumberInputContainer"] {
+  background: var(--scout-background);
+  border-color: var(--scout-field-border);
+  border-radius: 8px;
+}
+.st-key-request_card [data-testid="stTextInputRootElement"],
+.st-key-clarify_card [data-testid="stTextInputRootElement"] {
+  height: 44px;
+}
+.st-key-request_card [data-testid="stTextInputField"],
+.st-key-clarify_card [data-testid="stTextInputField"] {
+  padding: 0 12px;
+  font-size: 14px;
+}
+[data-testid="stTextInputField"]::placeholder {
+  color: var(--scout-placeholder);
+}
+.st-key-request_card [data-testid="stSelectbox"] [role="group"] {
+  min-height: 44px;
+  font-size: 14px;
+}
+.st-key-request_card [data-testid="stSelectbox"] [role="combobox"] {
+  padding-left: 16px;
+}
+/* The request field and the Scout button are the large pair on top. */
+.st-key-request_text [data-testid="stTextInputRootElement"] {
+  height: 52px;
+  border-radius: 10px;
+}
+.st-key-request_text [data-testid="stTextInputField"] {
+  padding: 0 16px;
+  font-size: 17px;
+}
+[data-testid="stMarkdownContainer"] .scout-note {
+  margin: 0 0 1rem;
+  font-family: var(--scout-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--scout-muted);
+}
+[data-testid="stMarkdownContainer"] .scout-rule {
+  margin: 4px 0 1rem;
+  border: 0;
+  border-top: 1px solid var(--scout-border);
+}
+.scout-hint {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--scout-muted);
+}
+.st-key-clarify_footer {
+  justify-content: space-between;
+}
+
+/* --- Buttons --------------------------------------------------------------------------- */
 /* Primary buttons are white, so their label is the page colour. */
 [data-testid="stBaseButton-primary"],
 [data-testid="stBaseButton-primaryFormSubmit"] {
   color: var(--scout-background);
+  border-radius: 10px;
+  font-weight: 600;
+}
+/* Streamlit sizes the paragraph inside a label itself, so these rules reach it with "> *". */
+[data-testid="stBaseButton-primary"] [data-testid="stMarkdownContainer"] > *,
+[data-testid="stBaseButton-primaryFormSubmit"] [data-testid="stMarkdownContainer"] > * {
+  font-size: 15px;
+  font-weight: 600;
+}
+.st-key-build [data-testid="stBaseButton-primaryFormSubmit"] {
+  height: 52px;
+  padding: 0 24px;
+}
+.st-key-clarify_card [data-testid="stBaseButton-primaryFormSubmit"] {
+  height: 48px;
+  padding: 0 24px;
+}
+[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
+[data-testid="stBaseButton-primaryFormSubmit"] [data-testid="stIconMaterial"] {
+  font-size: 18px;
+}
+/* Outlined buttons: New brief, Download Markdown, the example requests. */
+.st-key-new_brief [data-testid="stBaseButton-secondary"],
+.st-key-download_markdown [data-testid="stBaseButton-secondary"],
+.st-key-examples [data-testid="stBaseButton-secondary"] {
+  height: 44px;
+  padding: 0 16px;
+  border-color: var(--scout-field-border);
+  border-radius: 10px;
+  background: transparent;
+}
+.st-key-brief_actions [data-testid="stBaseButton-primary"] {
+  height: 44px;
+  padding: 0 16px;
+}
+.st-key-new_brief [data-testid="stMarkdownContainer"] > *,
+.st-key-brief_actions [data-testid="stMarkdownContainer"] > *,
+.st-key-examples [data-testid="stMarkdownContainer"] > * {
+  font-size: 14px;
+}
+
+/* --- Example requests: "Try" and two outlined pills ------------------------------------ */
+.st-key-examples {
+  gap: 10px;
+  margin-top: 16px;
+}
+.scout-try {
+  font-size: 13px;
+  color: var(--scout-muted);
+}
+.st-key-examples [data-testid="stBaseButton-secondary"] {
+  border-radius: 999px;
+}
+
+/* --- Paused and running headings -------------------------------------------------------- */
+.scout-hero.is-compact {
+  gap: 12px;
+  margin-top: 56px;
+}
+[data-testid="stMarkdownContainer"] .scout-hero.is-compact h1 {
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+[data-testid="stMarkdownContainer"] .scout-hero.is-compact .scout-intro {
+  font-size: 16px;
+}
+[data-testid="stMarkdownContainer"] .scout-paused {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  margin-bottom: 16px;
+  padding: 8px 14px;
+  border: 1px dashed var(--scout-dashed);
+  border-radius: 999px;
+  color: var(--scout-text);
+  letter-spacing: 0.06em;
 }
 
 /* --- Step tracker ---------------------------------------------------------------------- */
 [data-testid="stMarkdownContainer"] .scout-tracker {
   list-style: none;
-  margin: 0.5rem 0 1rem;
-  padding: 0.75rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0;
   border: 1px solid var(--scout-border);
   border-radius: var(--scout-radius);
   background: var(--scout-surface);
 }
 [data-testid="stMarkdownContainer"] .scout-step {
-  display: grid;
-  grid-template-columns: 1rem 7.5rem 1fr;
-  align-items: start;
-  gap: 0.5rem;
-  padding: 0.2rem 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
   margin: 0;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--scout-border);
+}
+[data-testid="stMarkdownContainer"] .scout-step:last-child {
+  border-bottom: 0;
 }
 .scout-step-mark {
-  margin-top: 0.45rem;
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 50%;
-  border: 1px solid var(--scout-muted);
+  flex: 0 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 2px dashed var(--scout-dashed);
+}
+.scout-step-text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.scout-step-name {
+  font-size: 15px;
+  font-weight: 600;
 }
 .scout-step-detail {
-  padding-top: 0.15rem;
   font-family: var(--scout-font-mono);
-  font-size: 0.8rem;
+  font-size: 12px;
   color: var(--scout-muted);
 }
 .scout-step.is-done .scout-step-mark {
+  border: 0;
   background: var(--scout-text);
-  border-color: var(--scout-text);
+  color: var(--scout-background);
 }
 .scout-step.is-active .scout-step-mark,
 .scout-step.is-waiting .scout-step-mark {
   border: 2px solid var(--scout-text);
-  animation: scout-pulse 1.2s ease-in-out infinite;
 }
-.scout-step.is-active .scout-step-name,
-.scout-step.is-waiting .scout-step-name {
-  font-weight: 600;
-}
-.scout-step.is-pending,
-.scout-step.is-skipped {
-  color: var(--scout-muted);
-}
-.scout-step.is-skipped .scout-step-mark {
-  border-style: dashed;
-}
-
-/* --- Brief ----------------------------------------------------------------------------- */
-.scout-outlook {
-  margin: 1rem 0 0.5rem;
-}
-.scout-outlook-label {
-  display: inline-block;
-  padding: 0.55rem 1.25rem;
+.scout-step.is-active .scout-step-mark::after,
+.scout-step.is-waiting .scout-step-mark::after {
+  content: "";
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   background: var(--scout-text);
-  color: var(--scout-background);
-  font-size: 1.25rem;
-  font-weight: 700;
+  animation: scout-pulse 1.2s ease-in-out infinite;
 }
-.scout-outlook-reason {
-  margin: 0.5rem 0 0;
+.scout-step.is-pending .scout-step-name,
+.scout-step.is-skipped .scout-step-name {
   color: var(--scout-muted);
 }
-.scout-summary {
-  font-size: 1.05rem;
-  line-height: 1.6;
+.scout-step.is-pending .scout-step-detail {
+  color: var(--scout-placeholder);
+}
+.scout-progress {
+  display: block;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--scout-border);
+  overflow: hidden;
+}
+.scout-progress span {
+  display: block;
+  height: 6px;
+  background: var(--scout-text);
+}
+
+/* --- Brief: actions, title and outlook ---------------------------------------------------- */
+/* On a wide screen the Download and New brief buttons sit in the header bar, on the right. */
+@media (min-width: 900px) {
+  .st-key-brief_actions {
+    position: relative;
+    left: calc(50vw - 50% - 40px);
+    margin-top: calc(12px - 69px - 1rem);
+  }
+}
+.scout-hero.is-brief {
+  gap: 8px;
+  margin: 2.75rem 0 calc(8px + 1rem);
+}
+[data-testid="stMarkdownContainer"] .scout-hero.is-brief .scout-eyebrow {
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-testid="stMarkdownContainer"] .scout-hero.is-brief h1 {
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.scout-outlook {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 32px;
+  margin: 0 0 calc(16px + 1rem);
+  padding: 32px;
+  border-radius: 16px;
+  background: var(--scout-text);
+  color: var(--scout-background);
+}
+.scout-outlook-head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.scout-outlook-kicker {
+  font-family: var(--scout-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--scout-ink-muted);
+}
+.scout-outlook-label {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.scout-outlook-body {
+  flex: 1 1 360px;
+}
+[data-testid="stMarkdownContainer"] .scout-outlook-body p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--scout-background);
+}
+[data-testid="stMarkdownContainer"] .scout-outlook-body .scout-outlook-reason {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--scout-ink-muted);
+}
+[data-testid="stMarkdownContainer"] .scout-summary {
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+/* --- Brief: KPI tiles ------------------------------------------------------------------ */
+[data-testid="stMetric"] {
+  padding: 20px;
+  background: var(--scout-surface);
+}
+/* Labels and values wrap rather than end in "...", so a narrow tile still shows all of it. */
+[data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"],
+[data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"] > * {
+  font-size: 13px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  color: var(--scout-muted);
+}
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] > * {
+  font-family: var(--scout-font-mono);
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 500;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* --- Brief: sections ------------------------------------------------------------------- */
+.st-key-skills_card,
+.st-key-employers_card {
+  height: 100%;
+  padding: 24px;
+}
+[data-testid="stMarkdownContainer"] .scout-section-title {
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.scout-section-note {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--scout-muted);
 }
 .scout-mono,
 .scout-n,
@@ -104,83 +487,131 @@
 .scout-notes {
   font-family: var(--scout-font-mono);
 }
+[data-testid="stMarkdownContainer"] .scout-rank {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+[data-testid="stMarkdownContainer"] .scout-rank li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.scout-rank .scout-mono {
+  color: var(--scout-muted);
+}
+.scout-insight {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--scout-border);
+  border-radius: var(--scout-radius);
+}
+[data-testid="stMarkdownContainer"] .scout-insight p {
+  flex: 1 1 400px;
+  margin: 0;
+  font-size: 15px;
+}
+.scout-insight-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.scout-n {
+  font-size: 12px;
+  color: var(--scout-muted);
+}
 .scout-chip {
   display: inline-block;
-  padding: 0.1rem 0.6rem;
-  margin: 0 0.35rem 0.35rem 0;
+  padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid var(--scout-text);
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 600;
 }
 .scout-chip.is-high {
+  padding: 4px 10px;
+  border: 0;
   background: var(--scout-text);
   color: var(--scout-background);
 }
 .scout-chip.is-low {
   border-style: dashed;
-  border-color: var(--scout-muted);
+  border-color: var(--scout-placeholder);
   color: var(--scout-muted);
 }
-.scout-insight,
-.scout-card {
-  margin: 0 0 0.75rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--scout-border);
+.scout-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.scout-recs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 calc(8px + 1rem);
+  padding: 24px;
+  border: 1px solid var(--scout-text);
+  border-radius: var(--scout-radius);
+}
+.scout-recs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.scout-recs-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.scout-recs-label {
+  font-size: 13px;
+  color: var(--scout-muted);
+}
+.scout-recs-value {
+  font-size: 17px;
+  font-weight: 600;
+}
+.scout-recs-note {
+  font-family: var(--scout-font-mono);
+  font-size: 12px;
+  color: var(--scout-muted);
+}
+
+/* --- Brief: run notes, decision trail and evidence panels --------------------------------- */
+[data-testid="stExpander"] > * {
+  border-color: var(--scout-border);
   border-radius: var(--scout-radius);
   background: var(--scout-surface);
 }
-.scout-insight p {
-  margin: 0.35rem 0;
-}
-.scout-n {
-  font-size: 0.75rem;
-  color: var(--scout-muted);
-}
-.scout-card-title {
-  margin: 0 0 0.5rem;
-  font-weight: 700;
-}
-.scout-card dl {
-  display: grid;
-  grid-template-columns: 7rem 1fr;
-  gap: 0.4rem 1rem;
-  margin: 0;
-}
-.scout-card dt {
-  color: var(--scout-muted);
-}
-.scout-card dd {
-  margin: 0;
-}
-[data-testid="stMarkdownContainer"] .scout-rank {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 1rem;
-}
-[data-testid="stMarkdownContainer"] .scout-rank li {
-  margin: 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--scout-border);
-}
-.scout-label {
+[data-testid="stMarkdownContainer"] .scout-label {
   margin: 0.75rem 0 0.25rem;
-  color: var(--scout-muted);
-  font-size: 0.8rem;
+  font-family: var(--scout-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--scout-muted);
 }
 [data-testid="stMarkdownContainer"] .scout-notes {
   margin: 0;
   padding-left: 1.25rem;
-  font-size: 0.8rem;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d4;
   overflow-wrap: break-word;
 }
-.scout-path {
-  font-size: 0.8rem;
+[data-testid="stMarkdownContainer"] .scout-path {
+  font-size: 13px;
   color: var(--scout-muted);
   overflow-wrap: break-word;
 }
@@ -206,27 +637,62 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .scout-fade,
-  .scout-step-mark {
+  .scout-step-mark::after {
     animation: none !important;
   }
 }
 
 /* --- Phone width: one column below 640px ----------------------------------------------- */
 @media (max-width: 640px) {
+  .scout-header {
+    padding: 16px 1rem;
+  }
+  .scout-tagline {
+    display: none;
+  }
+  .scout-hero,
+  .scout-hero.is-compact,
+  .scout-hero.is-brief {
+    margin-top: 32px;
+  }
+  [data-testid="stMarkdownContainer"] .scout-hero h1,
+  [data-testid="stMarkdownContainer"] .scout-hero.is-compact h1,
+  [data-testid="stMarkdownContainer"] .scout-hero.is-brief h1 {
+    font-size: 32px;
+  }
+  [data-testid="stMarkdownContainer"] .scout-hero:not(.is-compact):not(.is-brief) h1 {
+    font-size: 36px;
+  }
+  [data-testid="stMarkdownContainer"] .scout-intro {
+    font-size: 16px;
+  }
+  .st-key-request_card,
+  .st-key-clarify_card,
+  .st-key-plan_card,
+  .st-key-error_card,
+  .st-key-skills_card,
+  .st-key-employers_card {
+    padding: 16px;
+  }
+  /* The request field takes the full width, with the Scout button wrapped under it. */
+  .st-key-request_text,
+  .st-key-build,
+  .st-key-build [data-testid="stFormSubmitButton"],
+  .st-key-build [data-testid="stBaseButton-primaryFormSubmit"] {
+    flex-basis: 100%;
+    width: 100%;
+  }
   [data-testid="stMarkdownContainer"] .scout-step {
-    grid-template-columns: 1rem 7.25rem 1fr;
+    padding: 14px 16px;
   }
-  .scout-step-name {
-    font-size: 0.95rem;
-  }
-  .scout-card dl {
-    grid-template-columns: 1fr;
-    gap: 0.1rem;
-  }
-  .scout-card dd {
-    margin-bottom: 0.5rem;
+  .scout-outlook {
+    gap: 16px;
+    padding: 24px;
   }
   .scout-outlook-label {
-    font-size: 1.05rem;
+    font-size: 32px;
+  }
+  .scout-recs-grid {
+    grid-template-columns: 1fr;
   }
 }

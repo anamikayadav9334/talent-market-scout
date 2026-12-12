@@ -127,13 +127,14 @@ python cli.py "Engineer, Texas" --offline        # asks two questions on the ter
 streamlit run app.py
 ```
 
-Type a role and a place, or click one of the two examples. Optional chips set seniority, work
-mode and salary currency. While the run streams, a step tracker shows each stage with a count
-(for example "200 of 4,048 matches fetched", duplicates removed, "batch 3 / 5"). If the agent has questions, a card asks
-them and **Continue** resumes the same run. The finished brief shows the outlook, summary, key
-numbers, a skills chart, top employers, insights with confidence chips, recommendations, run
-notes, the decision trail, an evidence table you can filter by insight, and JSON and Markdown
-downloads.
+Type a role and a place and press **Scout the market**, or click one of the two examples.
+Optional dropdowns set seniority, work mode and salary currency. While the run streams, a step
+tracker shows each stage with a count (for example "200 of 4,048 matches fetched", duplicates
+removed, "batch 3 / 5"). If the agent has questions, the run pauses on a numbered question
+card and **Continue** resumes the same run. The finished brief shows the outlook with the
+summary, four key numbers, a skills chart, top employers, insights with confidence chips,
+recommendations, run notes, the decision trail, an evidence table you can filter by insight,
+and JSON and Markdown downloads; **New brief** goes back to the request card.
 
 - **Your name (optional)** keys your saved preferences. Run once with a currency chosen, then
   type the same name in a new session: the currency is pre-filled. Without a name the shared

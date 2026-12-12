@@ -33,6 +33,18 @@ def rate(value: float) -> str:
     return f"{value:.1f}" if value < DECIMALS_BELOW else f"{value:,.0f}"
 
 
+def short_number(value: float) -> str:
+    """128950 -> '129k', 1250000 -> '1.25M': a figure short enough for a KPI tile. The tile's
+    tooltip and the rest of the brief give the exact amount."""
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:.2f}".rstrip("0").rstrip(".") + "M"
+    if value >= 10_000:
+        return f"{value / 1_000:.0f}k"
+    if value >= 1_000:
+        return f"{value / 1_000:.1f}".rstrip("0").rstrip(".") + "k"
+    return f"{value:.0f}"
+
+
 # --- Files ----------------------------------------------------------------------------------
 
 

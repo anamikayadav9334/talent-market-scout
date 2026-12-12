@@ -33,7 +33,11 @@ SESSION_DEFAULTS: dict[str, Any] = {
     "error": None,
     "error_notes": [],
     "runs_used": 0,
+    "request_label": "",  # the request as typed, for the header while its run is open
 }
+# The request card is drawn only on the first screen. Streamlit forgets a widget's value when
+# the widget is not drawn, so these are saved again on every run to outlive the other screens.
+KEPT_FIELDS = ("request_text", "seniority", "work_mode", "currency", "user_name")
 
 
 @st.cache_resource
@@ -43,7 +47,11 @@ def get_graph() -> CompiledStateGraph:
 
 
 def main() -> None:
-    """Draw the page, perform any queued action, then show where the run is."""
+    """Draw the page for the current screen: request, live run, pause, brief or error.
+
+    A queued action runs the graph here, under the header, so the live tracker always draws in
+    the same place; the page then reruns to show where the run stopped.
+    """
     st.set_page_config(
         page_title="Talent Market Scout Agent",
         page_icon=":material/travel_explore:",
@@ -53,32 +61,66 @@ def main() -> None:
     graph = get_graph()
     start_session(graph)
 
-    st.title("Talent Market Scout Agent")
-    st.caption("A hiring brief for any role and place, built from real job postings.")
     action = st.session_state.pop("action", None)
-    # Once a run starts, the form folds away so the tracker and brief sit near the top on a phone.
-    if action is None and st.session_state["phase"] == "input":
-        request_section(graph)
-    else:
-        with st.expander("New request", icon=":material/search:"):
-            request_section(graph)
-
+    if action is not None and not ready_to_run(action):
+        action = None
+    inputs.page_header(header_note(running=action is not None))
     if action is not None:
         perform(graph, action)
-    show_phase()
+    # Each screen is one container in the same place, and the live run view is one element
+    # there: it replaces the whole last screen, so none of it lingers, faded, while a run streams.
+    with st.container():
+        show_phase(graph)
+
+
+def header_note(running: bool) -> str:
+    """The tagline on the request screen; the request itself while its run is open. The brief
+    puts its download and New brief buttons there instead."""
+    phase = st.session_state["phase"]
+    if not running and phase == "input":
+        return inputs.TAGLINE
+    if not running and phase == "done":
+        return ""
+    return inputs.request_note(st.session_state["request_label"])
+
+
+def ready_to_run(action: tuple[str, Any]) -> bool:
+    """A new run needs a request and a run left; resuming a paused run needs neither."""
+    if action[0] != "start":
+        return True
+    request = inputs.current_choices().text.strip()
+    if not request:
+        st.session_state["notice"] = (
+            "Type a role and a place first, for example *Data Analyst, Bangalore*."
+        )
+        return False
+    if runs_left() == 0:
+        return False
+    st.session_state["request_label"] = request
+    return True
 
 
 def request_section(graph: CompiledStateGraph) -> None:
-    """'Your name', the request form and how many runs are left."""
-    st.text_input(
-        "Your name (optional)",
-        key="user_name",
-        max_chars=config.USER_NAME_MAX_CHARS,
-        on_change=prefill_currency,
-        args=(graph,),
-        help="Remembers your salary currency for your next run.",
-    )
-    inputs.request_form(runs_left())
+    """The request card ('Your name' included), the example buttons and the runs left.
+
+    'Your name' stays outside the request form: a form field cannot run a callback, and this one
+    pre-fills the saved currency as soon as the name is typed.
+    """
+    left = runs_left()
+    with st.container(border=True, key="request_card"):
+        inputs.request_form(left)
+        st.text_input(
+            "Your name (optional, remembers your preferences)",
+            key="user_name",
+            max_chars=config.USER_NAME_MAX_CHARS,
+            on_change=prefill_currency,
+            args=(graph,),
+        )
+        inputs.countries_note()
+    inputs.example_buttons(left)
+    notice = st.session_state.pop("notice", None)
+    if notice:
+        st.markdown(notice)
     show_run_allowance()
 
 
@@ -86,6 +128,9 @@ def start_session(graph: CompiledStateGraph) -> None:
     """Fill in session defaults once, and pre-fill the saved currency for the current name."""
     for key, value in SESSION_DEFAULTS.items():
         st.session_state.setdefault(key, value)
+    for key in KEPT_FIELDS:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
     if "currency" not in st.session_state:
         prefill_currency(graph)
 
@@ -96,7 +141,7 @@ def user_id() -> str:
 
 
 def prefill_currency(graph: CompiledStateGraph) -> None:
-    """Set the currency field to the one saved for this user, or back to local currency."""
+    """Set the currency field to the one saved for this user, or back to Local."""
     saved = run.saved_prefs(graph, user_id()).currency
     st.session_state["currency"] = saved or inputs.LOCAL_CURRENCY
 
@@ -125,24 +170,16 @@ def perform(graph: CompiledStateGraph, action: tuple[str, Any]) -> None:
     """Start a new run or resume the paused one, streaming the tracker as nodes finish."""
     kind, value = action
     if kind == "start":
-        request = new_request(graph)
-        if request is None:
-            return
-        graph_input: Any = initial_state(request, user_id())
+        graph_input: Any = initial_state(new_request(graph), user_id())
     else:
         graph_input = Command(resume=value)
     advance(graph, graph_input)
     st.rerun()
 
 
-def new_request(graph: CompiledStateGraph) -> str | None:
-    """Open a new thread for the typed request, or explain why nothing started."""
+def new_request(graph: CompiledStateGraph) -> str:
+    """Open a new thread for the typed request and return the request text intake reads."""
     choices = inputs.current_choices()
-    if not choices.text.strip():
-        st.markdown("Type a role and a place first, for example *Data Analyst, Bangalore*.")
-        return None
-    if runs_left() == 0:
-        return None
     saved_currency = run.saved_prefs(graph, user_id()).currency
     st.session_state.update(
         runs_used=st.session_state["runs_used"] + 1,
@@ -161,11 +198,16 @@ def advance(graph: CompiledStateGraph, graph_input: Any) -> None:
     tracker: Tracker = st.session_state["tracker"]
     settings = run.run_config(st.session_state["thread_id"])
     placeholder = st.empty()
-    placeholder.markdown(tracker_html(tracker), unsafe_allow_html=True)
+
+    def draw() -> None:
+        html = inputs.RUNNING_HEADING + tracker_html(tracker)
+        placeholder.markdown(html, unsafe_allow_html=True, anchors=False)
 
     def on_update(node: str, updates: list[dict[str, Any]]) -> None:
         record(tracker, node, updates)
-        placeholder.markdown(tracker_html(tracker), unsafe_allow_html=True)
+        draw()
+
+    draw()
 
     try:
         pause = asyncio.run(run.stream_run(graph, graph_input, settings, on_update))
@@ -192,19 +234,22 @@ def plain_error(error: Exception) -> str:
 # --- What the page shows ---------------------------------------------------------------------
 
 
-def show_phase() -> None:
-    """The tracker plus the card or brief for the current phase."""
+def show_phase(graph: CompiledStateGraph) -> None:
+    """The screen for the current phase: request card, pause card, brief or error card."""
     phase = st.session_state["phase"]
     tracker: Tracker | None = st.session_state["tracker"]
-    if tracker is not None:
-        st.markdown(tracker_html(tracker), unsafe_allow_html=True)
-    if phase == "paused":
+    if phase == "input":
+        inputs.hero()
+        request_section(graph)
+    elif phase == "paused":
         show_pause(st.session_state["interrupt_payload"], tracker)
     elif phase == "done":
-        path = tracker.path if tracker else []
-        brief_view.show_brief(st.session_state["result"], path)
+        brief_view.show_brief(st.session_state["result"], tracker.path if tracker else [])
     elif phase == "error":
+        if tracker is not None:
+            st.markdown(tracker_html(tracker), unsafe_allow_html=True)
         brief_view.error_card(st.session_state["error"], st.session_state.get("error_notes", []))
+        inputs.new_brief_button()
 
 
 def show_pause(payload: dict[str, Any], tracker: Tracker | None) -> None:
@@ -213,7 +258,8 @@ def show_pause(payload: dict[str, Any], tracker: Tracker | None) -> None:
     thread_id = st.session_state["thread_id"]
     if "questions" in payload:
         form_key = inputs.answers_form_key(thread_id, pauses_so_far, "clarify")
-        inputs.clarify_card(payload["questions"], form_key)
+        round_number = tracker.path.count("clarify") + 1 if tracker else 1
+        inputs.clarify_card(payload["questions"], form_key, round_number)
     else:
         form_key = inputs.answers_form_key(thread_id, pauses_so_far, "plan")
         inputs.plan_card(payload, form_key)

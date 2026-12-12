@@ -30,7 +30,21 @@ NODE_STEPS = {
     "render": "Writing",
 }
 WAITING_TEXT = {"Clarifying": "waiting for your answers", "Planning": "waiting for your approval"}
-STATUS_TEXT = {"done": "done", "active": "working", "skipped": "skipped", "pending": ""}
+STATUS_TEXT = {"done": "done", "active": "working", "skipped": "skipped", "pending": "waiting"}
+# What each step is called while it runs or waits, and once it is done.
+STEP_LABELS = {
+    "Understanding": ("Understanding the request", "Understood the request"),
+    "Clarifying": ("Clarifying with you", "Clarified with you"),
+    "Planning": ("Planning the search", "Planned the search"),
+    "Fetching": ("Fetching postings from Adzuna", "Fetched postings from Adzuna"),
+    "Cleaning": ("Cleaning the data", "Cleaned the data"),
+    "Analysing": ("Analysing postings in parallel", "Analysed the postings"),
+    "Writing": ("Writing the brief", "Wrote the brief"),
+}
+CHECK_ICON = (
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" '
+    'stroke-width="3"><path d="M5 12l5 5 9-10"/></svg>'
+)
 
 
 @dataclass
@@ -148,10 +162,27 @@ def tracker_html(tracker: Tracker) -> str:
         status = step_status(tracker, step)
         detail = WAITING_TEXT.get(step, "") if status == "waiting" else tracker.details.get(step)
         detail = detail or STATUS_TEXT.get(status, "")
+        running, done = STEP_LABELS[step]
+        mark = CHECK_ICON if status == "done" else ""
         items.append(
             f'<li class="scout-step is-{status}">'
-            f'<span class="scout-step-mark" aria-hidden="true"></span>'
-            f'<span class="scout-step-name">{step}</span>'
-            f'<span class="scout-step-detail">{html.escape(detail)}</span></li>'
+            f'<span class="scout-step-mark" aria-hidden="true">{mark}</span>'
+            f'<span class="scout-step-text"><span class="scout-step-name">'
+            f"{done if status == 'done' else running}</span>"
+            f'<span class="scout-step-detail">{html.escape(detail)}</span>'
+            f"{progress_bar(tracker) if step == 'Analysing' and status == 'active' else ''}"
+            "</span></li>"
         )
     return f'<ol class="scout-tracker" aria-label="Run progress">{"".join(items)}</ol>'
+
+
+def progress_bar(tracker: Tracker) -> str:
+    """How many analysis batches are done, as a thin bar under the Analysing step."""
+    if not tracker.batches_total:
+        return ""
+    done = min(tracker.batches_done / tracker.batches_total, 1)
+    return (
+        f'<span class="scout-progress" role="progressbar" aria-valuenow="{tracker.batches_done}" '
+        f'aria-valuemin="0" aria-valuemax="{tracker.batches_total}">'
+        f'<span style="width: {done:.0%}"></span></span>'
+    )

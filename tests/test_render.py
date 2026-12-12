@@ -10,7 +10,7 @@ from langgraph.store.memory import InMemoryStore
 import scout.nodes.render as render_node
 from scout.nodes.load_prefs import PREFS_KEY, prefs_namespace
 from scout.nodes.render import render, unservable_brief
-from scout.render import brief_markdown
+from scout.render import brief_markdown, short_number
 from scout.schemas import QA, MarketBrief
 from scout.state import initial_state
 from tests.factories import make_posting, make_request
@@ -110,3 +110,19 @@ def test_markdown_salary_line_with_and_without_a_band() -> None:
     brief.recommendations.salary_band.low, brief.recommendations.salary_band.high = 9e5, 1.5e6
     with_band = brief_markdown(brief, {}, [])
     assert "INR 900,000 to INR 1,500,000 a year (middle half of stated salaries)" in with_band
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (950.4, "950"),
+        (9_500, "9.5k"),
+        (128_950, "129k"),
+        (1_000_000, "1M"),
+        (1_100_000, "1.1M"),
+        (1_250_000, "1.25M"),
+        (12_345_678, "12.35M"),
+    ],
+)
+def test_short_numbers_fit_a_kpi_tile(value: float, expected: str) -> None:
+    assert short_number(value) == expected
