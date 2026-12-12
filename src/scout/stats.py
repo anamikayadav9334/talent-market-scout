@@ -1,1 +1,189 @@
-"""Demand, top titles and confidence rules (sections 6 and 9). Filled in build step 6."""
+"""Demand, top titles, confidence rules and evidence ids (sections 6 and 9).
+
+Pure functions, no LLM. Ages are measured from one UTC clock reading (`now`) that aggregate
+stores in MarketStats, so every recency figure in a brief uses the same clock.
+"""
+
+import re
+import statistics
+from collections import Counter
+from datetime import datetime
+
+from scout.config import (
+    COVERAGE_CAP,
+    DEMAND_HIGH_MIN_RELEVANT,
+    DEMAND_MEDIUM_MIN_RELEVANT,
+    EMPLOYERS_HIGH_MIN_RELEVANT,
+    EMPLOYERS_MEDIUM_MIN_RELEVANT,
+    EVIDENCE_IDS_PER_INSIGHT,
+    MIN_RATE_SPAN_DAYS,
+    RECENT_DAYS_LONG,
+    RECENT_DAYS_SHORT,
+    SALARY_HIGH_MAX_SPREAD,
+    SALARY_HIGH_MIN_N,
+    SALARY_MEDIUM_MIN_N,
+    SKILL_HIGH_MIN_RELEVANT,
+    SKILL_HIGH_MIN_SHARE,
+    SKILL_MEDIUM_MIN_RELEVANT,
+    SKILL_MEDIUM_MIN_SHARE,
+    TOP_EMPLOYERS,
+    TOP_TITLES,
+)
+from scout.schemas import Confidence, DemandStats, NameCount, Posting, SalaryStats, SkillShare
+
+# metric_key values shared by MarketStats.confidence, evidence_ids and the brief's insights.
+DEMAND = "demand"
+EMPLOYERS = "employers"
+SALARY = "salary"
+SECONDS_PER_DAY = 24 * 60 * 60
+DAYS_PER_WEEK = 7
+
+
+def skill_key(name: str) -> str:
+    """The metric_key for one skill's insight."""
+    return f"skill:{name}"
+
+
+# --- Demand and titles ---------------------------------------------------------------------
+
+
+def demand_stats(relevant: list[Posting], now: datetime) -> DemandStats:
+    """Volume, freshness and employers among relevant postings."""
+    ages = [age_in_days(posting, now) for posting in relevant]
+    employers = employer_counts(relevant)
+    return DemandStats(
+        relevant=len(relevant),
+        share_last_7_days=share(ages, RECENT_DAYS_SHORT),
+        share_last_30_days=share(ages, RECENT_DAYS_LONG),
+        median_age_days=statistics.median(ages) if ages else None,
+        postings_per_week=postings_per_week(ages),
+        distinct_employers=len(employers),
+        top_employers=[
+            NameCount(name=name, count=count)
+            for name, count in employers.most_common(TOP_EMPLOYERS)
+        ],
+    )
+
+
+def age_in_days(posting: Posting, now: datetime) -> float:
+    """Days since the posting was created; a clock slightly ahead of ours counts as 0."""
+    return max((now - posting.created).total_seconds() / SECONDS_PER_DAY, 0.0)
+
+
+def share(ages: list[float], days: int) -> float:
+    """Share of postings created within the last `days` days."""
+    return sum(age <= days for age in ages) / len(ages) if ages else 0.0
+
+
+def postings_per_week(ages: list[float]) -> float:
+    """Relevant postings per week over the period they cover (at least one day)."""
+    if not ages:
+        return 0.0
+    span_days = max(max(ages), MIN_RATE_SPAN_DAYS)
+    return len(ages) * DAYS_PER_WEEK / span_days
+
+
+def employer_counts(relevant: list[Posting]) -> Counter[str]:
+    """Relevant postings per named employer."""
+    names = (employer_name(posting) for posting in relevant)
+    return Counter(name for name in names if name)
+
+
+def employer_name(posting: Posting) -> str:
+    """The company name with tidy spaces; empty when the posting does not name one."""
+    return " ".join((posting.company or "").split())
+
+
+def top_titles(relevant: list[Posting]) -> list[NameCount]:
+    """The most common job titles, after trimming qualifiers such as ' - SQL' or '(Remote)'."""
+    spellings: dict[str, Counter[str]] = {}
+    for posting in relevant:
+        title = core_title(posting.title)
+        if title:
+            spellings.setdefault(title.lower(), Counter())[title] += 1
+    counted = [
+        NameCount(name=forms.most_common(1)[0][0], count=sum(forms.values()))
+        for forms in spellings.values()
+    ]
+    counted.sort(key=lambda item: (-item.count, item.name))
+    return counted[:TOP_TITLES]
+
+
+def core_title(title: str) -> str:
+    """'Data Analyst - SQL (Remote)' -> 'Data Analyst'."""
+    core = re.split(r"\s[-\u2013|/]\s|[(\[,]", title, maxsplit=1)[0]  # \u2013: en dash
+    return " ".join(core.split())
+
+
+# --- Confidence (section 9) ----------------------------------------------------------------
+
+
+def demand_confidence(relevant: int) -> Confidence:
+    """By the number of relevant postings."""
+    return by_count(relevant, DEMAND_HIGH_MIN_RELEVANT, DEMAND_MEDIUM_MIN_RELEVANT)
+
+
+def employers_confidence(relevant: int) -> Confidence:
+    """By the number of relevant postings."""
+    return by_count(relevant, EMPLOYERS_HIGH_MIN_RELEVANT, EMPLOYERS_MEDIUM_MIN_RELEVANT)
+
+
+def salary_confidence(salary: SalaryStats) -> Confidence:
+    """High needs many salaries that agree; a wide spread is never High."""
+    n = salary.n_with_salary
+    if n < SALARY_MEDIUM_MIN_N:
+        return "Low"
+    if n >= SALARY_HIGH_MIN_N and (pay_spread(salary) or 0) <= SALARY_HIGH_MAX_SPREAD:
+        return "High"
+    return "Medium"
+
+
+def skill_confidence(skill: SkillShare, relevant: int) -> Confidence:
+    """A common skill in a large sample is High; a rarer one or a smaller sample less so."""
+    if skill.share >= SKILL_HIGH_MIN_SHARE and relevant >= SKILL_HIGH_MIN_RELEVANT:
+        return "High"
+    if skill.share >= SKILL_MEDIUM_MIN_SHARE and relevant >= SKILL_MEDIUM_MIN_RELEVANT:
+        return "Medium"
+    return "Low"
+
+
+def by_count(count: int, high_min: int, medium_min: int) -> Confidence:
+    """High, Medium or Low by two minimum counts."""
+    if count >= high_min:
+        return "High"
+    if count >= medium_min:
+        return "Medium"
+    return "Low"
+
+
+def cap_for_coverage(levels: dict[str, Confidence], coverage: float) -> dict[str, Confidence]:
+    """If too few postings were analysed, no insight is above Medium."""
+    if coverage >= COVERAGE_CAP:
+        return levels
+    return {key: "Medium" if level == "High" else level for key, level in levels.items()}
+
+
+def pay_spread(salary: SalaryStats) -> float | None:
+    """(P75 - P25) / median: how much pay varies, relative to its middle."""
+    if salary.median is None or salary.p25 is None or salary.p75 is None or not salary.median:
+        return None
+    return (salary.p75 - salary.p25) / salary.median
+
+
+# --- Evidence ------------------------------------------------------------------------------
+
+
+def freshest_ids(relevant: list[Posting]) -> list[str]:
+    """Example postings for the demand insight: the newest ones."""
+    newest = sorted(relevant, key=lambda posting: posting.created, reverse=True)
+    return [posting.id for posting in newest[:EVIDENCE_IDS_PER_INSIGHT]]
+
+
+def employer_example_ids(relevant: list[Posting], employers: list[NameCount]) -> list[str]:
+    """One posting from each of the top employers, newest first."""
+    newest = sorted(relevant, key=lambda posting: posting.created, reverse=True)
+    ids: list[str] = []
+    for employer in employers[:EVIDENCE_IDS_PER_INSIGHT]:
+        match = next(posting for posting in newest if employer_name(posting) == employer.name)
+        ids.append(match.id)
+    return ids
