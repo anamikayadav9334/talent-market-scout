@@ -7,8 +7,9 @@ from typing import Any
 import httpx
 import pytest
 
-from scout import config
+from scout import adzuna, config
 from scout.adzuna import AdzunaClient, AdzunaError, SearchParams, postings_from_pages
+from scout.schemas import SearchCount
 from tests.factories import make_adzuna_fast, raw_result
 
 
@@ -61,6 +62,34 @@ async def test_fetches_only_the_pages_that_exist(tmp_path: Path) -> None:
 
     assert sorted(requested_pages) == [1, 2, 3]
     assert sum(len(page["results"]) for page in pages) == 120
+
+
+async def test_a_search_reports_adzunas_total_as_well_as_its_postings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Page 1 says how many ads match in the whole date range, not just the ones downloaded."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=page_of(4048, 0, config.ADZUNA_PAGE_SIZE))
+
+    monkeypatch.setattr(adzuna, "AdzunaClient", lambda: client_with(handler, tmp_path))
+    result = await adzuna.fetch_postings(params(max_results=30))
+
+    assert len(result.postings) == 30
+    assert result.counts == SearchCount(
+        title="Data Analyst", max_days_old=30, fetched=30, total=4048
+    )
+
+
+async def test_a_missing_total_falls_back_to_the_postings_downloaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"results": [raw_result(1), raw_result(2)]})
+
+    monkeypatch.setattr(adzuna, "AdzunaClient", lambda: client_with(handler, tmp_path))
+    result = await adzuna.fetch_postings(params())
+    assert (result.counts.fetched, result.counts.total) == (2, 2)
 
 
 async def test_retries_429_then_succeeds(tmp_path: Path) -> None:

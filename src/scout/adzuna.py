@@ -32,7 +32,7 @@ from tenacity import (
 )
 
 from scout import config
-from scout.schemas import Posting
+from scout.schemas import Posting, SearchCount
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +96,14 @@ class SearchParams:
         if self.exclude:
             query["what_exclude"] = self.exclude
         return query
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """One search's postings, newest first, with Adzuna's count of every match."""
+
+    postings: list[Posting]
+    counts: SearchCount
 
 
 class AdzunaClient:
@@ -213,19 +221,20 @@ class AdzunaClient:
         return response.json()
 
 
-async def fetch_postings(params: SearchParams, offline: bool = False) -> list[Posting]:
-    """Run one search with a fresh client and return slim postings, newest first.
+async def fetch_postings(params: SearchParams, offline: bool = False) -> SearchResult:
+    """Run one search with a fresh client: slim postings, newest first, and Adzuna's total.
 
     Offline (cli.py --offline, section 25 #10) replays the saved fixtures instead.
     """
     if offline:
-        return offline_postings(params)
+        return offline_search(params)
     async with AdzunaClient() as client:
         pages = await client.fetch_pages(params)
-    return postings_from_pages(pages, params.title)[: params.max_results]
+    postings = postings_from_pages(pages, params.title)[: params.max_results]
+    return search_result(params, postings, pages[0].get("count", 0))
 
 
-def offline_postings(params: SearchParams) -> list[Posting]:
+def offline_search(params: SearchParams) -> SearchResult:
     """The whole saved search for the same country, whatever the title or other filters.
 
     Every title search replays the same saved answer and clean removes the repeats. Cutting
@@ -234,11 +243,24 @@ def offline_postings(params: SearchParams) -> list[Posting]:
     saved, so other countries return nothing offline.
     """
     postings: list[Posting] = []
+    total = 0
     for path in sorted(config.FIXTURE_DIR.glob("*.json")):
         fixture = json.loads(path.read_text())
         if fixture["params"]["country"] == params.country:
             postings += postings_from_pages(fixture["pages"], params.title)
-    return postings
+            total += fixture["pages"][0].get("count", 0)
+    return search_result(params, postings, total)
+
+
+def search_result(params: SearchParams, postings: list[Posting], total: int) -> SearchResult:
+    """Postings with their counts; the total is never below what was actually downloaded."""
+    counts = SearchCount(
+        title=params.title,
+        max_days_old=params.max_days_old,
+        fetched=len(postings),
+        total=max(total, len(postings)),
+    )
+    return SearchResult(postings=postings, counts=counts)
 
 
 def postings_from_pages(pages: list[dict[str, Any]], source_query: str) -> list[Posting]:

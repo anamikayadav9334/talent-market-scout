@@ -113,6 +113,18 @@ class Posting(BaseModel):
     source_query: str = Field(description="The title variant whose search returned this posting.")
 
 
+class SearchCount(BaseModel):
+    """How many postings one search downloaded, and how many Adzuna has in all."""
+
+    title: str
+    max_days_old: int
+    fetched: int
+    total: int = Field(
+        description="Adzuna's count of every ad matching the search in its date range; at "
+        "least fetched. Larger when the search stopped at the newest max_results postings."
+    )
+
+
 # --- Analysis ------------------------------------------------------------------------------
 
 
@@ -175,11 +187,16 @@ class DemandStats(BaseModel):
     share_last_7_days: float
     share_last_30_days: float
     median_age_days: float | None
-    days_covered: float = Field(
-        description="Days back to the oldest relevant posting (at least 1; 0 with none). "
-        "postings_per_week is measured over these days."
+    matching_total: int = Field(
+        description="Ads Adzuna counts for all searches together, an ad found by two searches "
+        "counted twice. More than MarketStats.postings_fetched when searches were capped."
     )
-    postings_per_week: float
+    window_days: int = Field(description="The date range searched, in days.")
+    estimated_relevant: float = Field(
+        description="Relevant ads in the whole date range: matching_total scaled by the "
+        "downloaded sample's share of unique, relevant postings."
+    )
+    postings_per_week: float = Field(description="estimated_relevant spread over window_days.")
     distinct_employers: int
     top_employers: list[NameCount]
 

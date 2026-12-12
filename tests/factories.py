@@ -10,8 +10,8 @@ from langchain_core.rate_limiters import InMemoryRateLimiter
 from langgraph.graph.state import CompiledStateGraph
 
 from scout import adzuna, config
-from scout.adzuna import SearchParams
-from scout.schemas import ParsedRequest, Posting
+from scout.adzuna import SearchParams, SearchResult
+from scout.schemas import ParsedRequest, Posting, SearchCount
 
 TEST_NOW = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
 FAST_REQUESTS_PER_SECOND = 1000
@@ -59,11 +59,17 @@ def make_request(**overrides: Any) -> ParsedRequest:
     return ParsedRequest(**fields)
 
 
-def fake_fetch(per_search: int) -> Callable[..., Awaitable[list[Posting]]]:
-    """A stand-in for adzuna.fetch_postings that returns the same few postings every time."""
+def fake_fetch(per_search: int) -> Callable[..., Awaitable[SearchResult]]:
+    """A stand-in for adzuna.fetch_postings that returns the same few postings every time,
+    as if Adzuna had no more matches than those."""
 
-    async def fetch(params: SearchParams, offline: bool = False) -> list[Posting]:
-        return [make_posting(number, title=params.title) for number in range(per_search)]
+    async def fetch(params: SearchParams, offline: bool = False) -> SearchResult:
+        postings = [make_posting(number, title=params.title) for number in range(per_search)]
+        counts = SearchCount(
+            title=params.title, max_days_old=params.max_days_old, fetched=per_search,
+            total=per_search,
+        )  # fmt: skip
+        return SearchResult(postings=postings, counts=counts)
 
     return fetch
 

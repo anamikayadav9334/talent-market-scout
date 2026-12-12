@@ -2,8 +2,8 @@
 
 The arguments give the model real choices (a precise title-only search or a broad one,
 excluding wrong job families, a radius), which is what "the model decides how to use the
-tools" means. Postings go straight into state through a Command; the model only ever sees a
-one-line summary, so bulk data never enters the conversation (P3).
+tools" means. Postings and their counts go straight into state through a Command; the model
+only ever sees a one-line summary, so bulk data never enters the conversation (P3).
 """
 
 from typing import Annotated
@@ -71,7 +71,7 @@ async def search_jobs(
     )
     offline = config.get("configurable", {}).get("offline", False)
     try:
-        postings = await adzuna.fetch_postings(params, offline=offline)
+        result = await adzuna.fetch_postings(params, offline=offline)
     except Exception as error:  # degrade, never crash (P5): the run continues with what it has
         message = f"search for '{title}' failed: {error}"
         return Command(
@@ -81,13 +81,15 @@ async def search_jobs(
             }
         )
     scope = "titles only" if title_only else "titles and descriptions"
+    counts = result.counts
     summary = (
-        f"{len(postings)} postings for '{title}' ({scope}) in {where or country.upper()}, "
-        f"last {max_days_old} days"
+        f"{counts.fetched} of {counts.total} postings for '{title}' ({scope}) in "
+        f"{where or country.upper()}, last {max_days_old} days"
     )
     return Command(
         update={
-            "raw_postings": postings,
+            "raw_postings": result.postings,
+            "search_counts": [counts],
             "messages": [ToolMessage(summary, tool_call_id=tool_call_id)],
         }
     )

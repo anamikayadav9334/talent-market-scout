@@ -22,10 +22,9 @@ from scout.config import (
     MIN_CANDIDATES,
     RECENT_DAYS_SHORT,
     SALARY_MIN_POSTINGS,
-    SHORT_WINDOW_SHARE,
     SUPPORTED_COUNTRIES,
 )
-from scout.render import count, days, money, percent, rate
+from scout.render import count, money, percent, rate
 from scout.schemas import (
     BriefProse,
     HiringOutlook,
@@ -99,16 +98,8 @@ def insight_drafts(market: MarketStats) -> list[InsightSentence]:
     """One sentence per insight, with every number written exactly as the brief shows it."""
     if not market.relevant:
         return [draft(DEMAND, no_data_sentence(market))]
-    demand, salary = market.demand, market.salary
-    drafts = [
-        draft(
-            DEMAND,
-            f"{count(demand.relevant)} relevant postings going back {days(demand.days_covered)}, "
-            f"about {rate(demand.postings_per_week)} a week; {percent(demand.share_last_7_days)} "
-            f"were posted in the last {RECENT_DAYS_SHORT} days.",
-        ),
-        employers_draft(market),
-    ]
+    salary = market.salary
+    drafts = [demand_draft(market), employers_draft(market)]
     if salary.sufficient:
         text = (
             f"The median stated salary is {money(salary.median, salary.currency)} a year; the "
@@ -139,6 +130,36 @@ def no_data_sentence(market: MarketStats) -> str:
             "there are no market figures."
         )
     return "No relevant postings were found, so there are no market figures."
+
+
+def demand_draft(market: MarketStats) -> InsightSentence:
+    """How much hiring: counted when every match was downloaded, otherwise estimated."""
+    demand = market.demand
+    weekly, window = rate(demand.postings_per_week), demand.window_days
+    if sampled(market):
+        # No 7-day share here: the downloads are the newest ads, so they are recent by design.
+        text = (
+            f"Adzuna lists {count(demand.matching_total)} matching ads from the last {window} "
+            f"days, an estimated {estimate(market)} of them relevant (about {weekly} a week); "
+            f"the other figures come from the newest {count(demand.relevant)}."
+        )
+    else:
+        text = (
+            f"{count(demand.relevant)} relevant postings over the last {window} days, about "
+            f"{weekly} a week; {percent(demand.share_last_7_days)} were posted in the last "
+            f"{RECENT_DAYS_SHORT} days."
+        )
+    return draft(DEMAND, text)
+
+
+def sampled(market: MarketStats) -> bool:
+    """True when Adzuna has more matching ads than were downloaded, so volume is estimated."""
+    return market.demand.matching_total > market.postings_fetched
+
+
+def estimate(market: MarketStats) -> str:
+    """The estimated number of relevant ads in the whole date range, as the brief writes it."""
+    return count(round(market.demand.estimated_relevant))
 
 
 def employers_draft(market: MarketStats) -> InsightSentence:
@@ -192,11 +213,19 @@ def template_summary(
     else:
         pay = "Too few postings state pay to recommend a salary band."
     lead = f" Lead the job ad with {', '.join(skills)}." if skills else ""
-    demand = market.demand
-    return (
-        f"{count(market.relevant)} relevant {role} postings were found in {area}, going back "
-        f"{days(demand.days_covered)}, about {rate(demand.postings_per_week)} a week. {pay}{lead}"
-    )
+    weekly, window = rate(market.demand.postings_per_week), market.demand.window_days
+    if sampled(market):
+        volume = (
+            f"An estimated {estimate(market)} relevant {role} postings appeared in {area} over "
+            f"the last {window} days, about {weekly} a week; the figures below come from the "
+            f"newest {count(market.relevant)}."
+        )
+    else:
+        volume = (
+            f"{count(market.relevant)} relevant {role} postings were found in {area} over the "
+            f"last {window} days, about {weekly} a week."
+        )
+    return f"{volume} {pay}{lead}"
 
 
 def template_reason(market: MarketStats) -> str:
@@ -373,7 +402,7 @@ def assumptions(
     assert search_plan is not None
     notes = [
         f"Search area: {area}; searched postings from the last {search_plan.max_days_old} days.",
-        *short_window(market, search_plan),
+        *sample_note(market),
         "Pay is per year; hourly, daily and monthly pay was converted at 2,080 hours, "
         "260 days or 12 months a year. Salaries Adzuna estimated were not used.",
     ]
@@ -405,19 +434,18 @@ def assumptions(
     return notes
 
 
-def short_window(market: MarketStats, search_plan: SearchPlan) -> list[str]:
-    """Say so when the postings cover much less than the date range searched."""
-    covered, searched = market.demand.days_covered, search_plan.max_days_old
-    if not market.relevant or covered >= searched * SHORT_WINDOW_SHARE:
+def sample_note(market: MarketStats) -> list[str]:
+    """How the weekly rate was estimated when the searches stopped before the oldest ads."""
+    if not (market.relevant and sampled(market)):
         return []
-    reason = ""
-    if market.postings_fetched >= search_plan.target_count:
-        reason = (
-            f" because the search stops at the newest {count(search_plan.target_count)} postings"
-        )
+    demand = market.demand
     return [
-        f"The relevant postings go back only {days(covered)} of the {searched} days searched"
-        f"{reason}, so the weekly rate is measured over those {days(covered)}."
+        f"Adzuna lists {count(demand.matching_total)} matching ads for these searches over the "
+        f"last {demand.window_days} days (an ad found by two searches counts twice), but only "
+        f"the newest {count(market.postings_fetched)} were downloaded. The weekly rate scales "
+        "that count by the share of downloaded ads that were unique, matched the title and "
+        "were judged relevant, which assumes older ads are like newer ones. Skills, salaries "
+        "and employers come from the downloaded postings only."
     ]
 
 

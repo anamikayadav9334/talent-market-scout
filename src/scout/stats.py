@@ -7,6 +7,7 @@ stores in MarketStats, so every recency figure in a brief uses the same clock.
 import re
 import statistics
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime
 
 from scout.config import (
@@ -16,7 +17,6 @@ from scout.config import (
     EMPLOYERS_HIGH_MIN_RELEVANT,
     EMPLOYERS_MEDIUM_MIN_RELEVANT,
     EVIDENCE_IDS_PER_INSIGHT,
-    MIN_RATE_SPAN_DAYS,
     RECENT_DAYS_LONG,
     RECENT_DAYS_SHORT,
     SALARY_HIGH_MAX_SPREAD,
@@ -30,7 +30,15 @@ from scout.config import (
     TOP_TITLES,
 )
 from scout.nodes.clean import COMPANY_SUFFIX, norm
-from scout.schemas import Confidence, DemandStats, NameCount, Posting, SalaryStats, SkillShare
+from scout.schemas import (
+    Confidence,
+    DemandStats,
+    NameCount,
+    Posting,
+    SalaryStats,
+    SearchCount,
+    SkillShare,
+)
 
 # metric_key values shared by MarketStats.confidence, evidence_ids and the brief's insights.
 DEMAND = "demand"
@@ -48,18 +56,52 @@ def skill_key(name: str) -> str:
 # --- Demand and titles ---------------------------------------------------------------------
 
 
-def demand_stats(relevant: list[Posting], now: datetime) -> DemandStats:
+@dataclass(frozen=True)
+class Volume:
+    """How many relevant ads the whole date range holds, not just the ones downloaded."""
+
+    matching_total: int
+    window_days: int
+    estimated_relevant: float
+
+
+def relevant_volume(
+    searches: list[SearchCount],
+    fetched: int,
+    candidates: int,
+    analysed: int,
+    relevant: int,
+    default_window: int,
+) -> Volume:
+    """Scale Adzuna's count of matching ads by the downloaded sample's shares.
+
+    A search stops at the newest max_results ads, so a big market's downloads cover only its
+    last few days. Adzuna's total covers the whole range. Of the ads downloaded, the share
+    clean kept (unique, on-title) times the share of analysed ones judged relevant turns that
+    total into relevant ads. When everything was downloaded and analysed, this is exactly the
+    relevant count. Broaden only ever widens the range, so the widest window is the last one.
+    """
+    matching = max(sum(search.total for search in searches), fetched)
+    window = max(max((search.max_days_old for search in searches), default=default_window), 1)
+    if not (fetched and analysed):
+        return Volume(matching_total=matching, window_days=window, estimated_relevant=0.0)
+    estimate = matching * (candidates / fetched) * (relevant / analysed)
+    return Volume(matching_total=matching, window_days=window, estimated_relevant=estimate)
+
+
+def demand_stats(relevant: list[Posting], now: datetime, volume: Volume) -> DemandStats:
     """Volume, freshness and employers among relevant postings."""
     ages = [age_in_days(posting, now) for posting in relevant]
-    covered = days_covered(ages)
     employers = employer_counts(relevant)
     return DemandStats(
         relevant=len(relevant),
         share_last_7_days=share(ages, RECENT_DAYS_SHORT),
         share_last_30_days=share(ages, RECENT_DAYS_LONG),
         median_age_days=statistics.median(ages) if ages else None,
-        days_covered=covered,
-        postings_per_week=len(ages) * DAYS_PER_WEEK / covered if covered else 0.0,
+        matching_total=volume.matching_total,
+        window_days=volume.window_days,
+        estimated_relevant=volume.estimated_relevant,
+        postings_per_week=volume.estimated_relevant * DAYS_PER_WEEK / volume.window_days,
         distinct_employers=len(employers),
         top_employers=[
             NameCount(name=name, count=count)
@@ -76,11 +118,6 @@ def age_in_days(posting: Posting, now: datetime) -> float:
 def share(ages: list[float], days: int) -> float:
     """Share of postings created within the last `days` days."""
     return sum(age <= days for age in ages) / len(ages) if ages else 0.0
-
-
-def days_covered(ages: list[float]) -> float:
-    """How far back the postings go: the oldest age, but never less than one day."""
-    return max(max(ages), MIN_RATE_SPAN_DAYS) if ages else 0.0
 
 
 def employer_counts(relevant: list[Posting]) -> Counter[str]:

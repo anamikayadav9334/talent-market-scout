@@ -6,15 +6,16 @@ import pytest
 
 from scout import config, stats
 from scout.outlook import outlook_label, outlook_signals
-from scout.schemas import DemandStats, NameCount, SalaryStats, SkillShare
+from scout.schemas import DemandStats, NameCount, SalaryStats, SearchCount, SkillShare
 from tests.factories import TEST_NOW, make_posting
 
 
 def demand(**overrides: Any) -> DemandStats:
     fields: dict[str, Any] = {
         "relevant": 100, "share_last_7_days": 0.5, "share_last_30_days": 1.0,
-        "median_age_days": 6.0, "days_covered": 20.0, "postings_per_week": 5,
-        "distinct_employers": 5, "top_employers": [],
+        "median_age_days": 6.0, "matching_total": 100, "window_days": 30,
+        "estimated_relevant": 100.0, "postings_per_week": 5, "distinct_employers": 5,
+        "top_employers": [],
     }  # fmt: skip
     fields.update(overrides)
     return DemandStats(**fields)
@@ -35,28 +36,78 @@ def skill(share: float, name: str = "SQL") -> SkillShare:
 # --- Demand and titles ---------------------------------------------------------------------
 
 
+def searched(total: int, fetched: int, days: int = 30) -> SearchCount:
+    return SearchCount(title="Data Analyst", max_days_old=days, fetched=fetched, total=total)
+
+
+def everything_fetched(relevant: int) -> stats.Volume:
+    """The volume when Adzuna had no more postings than were downloaded and analysed."""
+    return stats.relevant_volume(
+        [searched(relevant, relevant)], fetched=relevant, candidates=relevant,
+        analysed=relevant, relevant=relevant, default_window=30,
+    )  # fmt: skip
+
+
 def test_demand_uses_one_utc_clock_for_every_age() -> None:
     relevant = [make_posting(n, days_old=days) for n, days in enumerate([1, 3, 10, 20])]
-    result = stats.demand_stats(relevant, TEST_NOW)
+    result = stats.demand_stats(relevant, TEST_NOW, everything_fetched(4))
 
     assert result.share_last_7_days == 0.5
     assert result.share_last_30_days == 1.0
     assert result.median_age_days == pytest.approx(6.5)
-    assert result.days_covered == pytest.approx(20)
-    assert result.postings_per_week == pytest.approx(4 * 7 / result.days_covered)
 
 
-def test_postings_per_week_never_divides_by_less_than_a_day() -> None:
+def test_when_everything_was_fetched_the_rate_spreads_the_postings_over_the_range() -> None:
+    """Not over the days the postings happen to span: 10 postings all from today are not 70
+    a week when the search covered 30 days."""
     relevant = [make_posting(n, days_old=0) for n in range(10)]
-    result = stats.demand_stats(relevant, TEST_NOW)
-    assert (result.days_covered, result.postings_per_week) == (1, 70)
+    result = stats.demand_stats(relevant, TEST_NOW, everything_fetched(10))
+
+    assert (result.matching_total, result.window_days) == (10, 30)
+    assert result.estimated_relevant == pytest.approx(10)
+    assert result.postings_per_week == pytest.approx(10 * 7 / 30)
+
+
+def test_a_capped_search_scales_adzunas_total_by_the_sample_shares() -> None:
+    """Seen live: Adzuna had 4,048 Texas matches; only the newest 200 were downloaded."""
+    volume = stats.relevant_volume(
+        [searched(total=4000, fetched=200)], fetched=200, candidates=180, analysed=150,
+        relevant=75, default_window=30,
+    )  # fmt: skip
+    # 90% of the downloaded ads survive cleaning and half of those analysed are relevant.
+    assert volume == stats.Volume(matching_total=4000, window_days=30, estimated_relevant=1800)
+
+
+def test_overlapping_title_searches_are_scaled_down_by_the_duplicates() -> None:
+    """Two titles that each return the same 100 ads: clean keeps 100 of the 200 fetched."""
+    volume = stats.relevant_volume(
+        [searched(100, 100), searched(100, 100)], fetched=200, candidates=100, analysed=100,
+        relevant=100, default_window=30,
+    )  # fmt: skip
+    assert (volume.matching_total, volume.estimated_relevant) == (200, 100)
+
+
+def test_the_widest_window_of_a_broadened_search_is_used() -> None:
+    volume = stats.relevant_volume(
+        [searched(5, 5, days=30), searched(12, 12, days=60)], fetched=17, candidates=12,
+        analysed=12, relevant=12, default_window=30,
+    )  # fmt: skip
+    assert volume.window_days == 60
+    assert volume.estimated_relevant == pytest.approx(12)
+
+
+def test_without_search_counts_the_postings_fetched_and_plan_window_are_used() -> None:
+    volume = stats.relevant_volume(
+        [], fetched=60, candidates=60, analysed=60, relevant=30, default_window=14
+    )
+    assert volume == stats.Volume(matching_total=60, window_days=14, estimated_relevant=30)
 
 
 def test_employers_skip_unnamed_companies_and_count_postings() -> None:
     relevant = [make_posting(n) for n in range(4)]
     relevant[1].company = relevant[0].company
     relevant[2].company = None
-    result = stats.demand_stats(relevant, TEST_NOW)
+    result = stats.demand_stats(relevant, TEST_NOW, everything_fetched(4))
 
     assert result.distinct_employers == 2
     assert result.top_employers[0] == NameCount(name="Company 0", count=2)
@@ -73,7 +124,7 @@ def test_one_employer_with_and_without_a_company_suffix_counts_once() -> None:
         relevant, ["Oracle", "Oracle", "Oracle Corporation", "Maximus"], strict=True
     ):
         posting.company = company
-    result = stats.demand_stats(relevant, TEST_NOW)
+    result = stats.demand_stats(relevant, TEST_NOW, everything_fetched(4))
 
     assert result.distinct_employers == 2
     assert result.top_employers[0] == NameCount(name="Oracle", count=3)
@@ -84,9 +135,28 @@ def test_one_employer_with_and_without_a_company_suffix_counts_once() -> None:
 
 
 def test_no_relevant_postings_give_zeros_not_errors() -> None:
-    result = stats.demand_stats([], TEST_NOW)
+    nothing = stats.relevant_volume(
+        [searched(0, 0)], fetched=0, candidates=0, analysed=0, relevant=0, default_window=30
+    )
+    result = stats.demand_stats([], TEST_NOW, nothing)
     assert (result.relevant, result.postings_per_week, result.median_age_days) == (0, 0, None)
-    assert result.days_covered == 0
+    assert result.estimated_relevant == 0
+
+
+def test_a_zero_day_search_never_divides_by_zero() -> None:
+    volume = stats.relevant_volume(
+        [searched(5, 5, days=0)], fetched=5, candidates=5, analysed=5, relevant=5,
+        default_window=30,
+    )  # fmt: skip
+    assert volume.window_days == 1
+
+
+def test_postings_none_could_analyse_give_no_estimate() -> None:
+    volume = stats.relevant_volume(
+        [searched(500, 200)], fetched=200, candidates=150, analysed=0, relevant=0,
+        default_window=30,
+    )  # fmt: skip
+    assert volume.estimated_relevant == 0
 
 
 def test_top_titles_group_qualified_titles() -> None:

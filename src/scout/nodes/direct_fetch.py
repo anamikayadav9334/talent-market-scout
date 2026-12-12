@@ -1,7 +1,7 @@
 """direct_fetch: search every plan title variant without the model. No LLM.
 
 The fallback when fetch_agent made no tool calls, so the run still gets data. Reads plan and
-request. Writes raw_postings, run_notes and, for failed searches, errors.
+request. Writes raw_postings, search_counts, run_notes and, for failed searches, errors.
 """
 
 import asyncio
@@ -25,17 +25,23 @@ async def direct_fetch(state: AgentState, config: RunnableConfig) -> dict:
         *(adzuna.fetch_postings(search, offline=offline) for search in searches),
         return_exceptions=True,
     )
-    postings, errors = [], []
+    postings, counts, errors = [], [], []
     for search, result in zip(searches, results, strict=True):
         if isinstance(result, BaseException):
             errors.append(f"direct_fetch: search for '{search.title}' failed: {result}")
         else:
-            postings += result
+            postings += result.postings
+            counts.append(result.counts)
     note = (
         f"direct_fetch: the model made no searches, so all {len(searches)} planned titles "
         f"were searched directly: {len(postings)} postings -> clean"
     )
-    return {"raw_postings": postings, "run_notes": [note], "errors": errors}
+    return {
+        "raw_postings": postings,
+        "search_counts": counts,
+        "run_notes": [note],
+        "errors": errors,
+    }
 
 
 def planned_searches(search_plan: SearchPlan, request: ParsedRequest) -> list[SearchParams]:

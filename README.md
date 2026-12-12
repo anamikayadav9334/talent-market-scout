@@ -62,14 +62,16 @@ flowchart TD
 3. **Plan and fetch.** `plan` (LLM) proposes title variants, area and date range; an optional
    `approve_plan` pause lets you edit it. `fetch_agent` is a model with the `search_jobs` tool
    bound: it chooses the searches, and the tool calls Adzuna (cached, rate-limited, retried).
-   If the model makes no tool call, `direct_fetch` runs the plan instead.
+   Each search keeps the newest postings it needs and Adzuna's count of every match in the date
+   range. If the model makes no tool call, `direct_fetch` runs the plan instead.
 4. **Clean and broaden.** `clean` removes duplicates and reposts and keeps titles close to what
    was searched. Fewer than 30 candidates sends the run to `broaden` (wider titles, area and
    date range), at most twice, after which it continues and says so.
 5. **Analyse in parallel.** The freshest 400 candidates go out in batches of 40 with `Send`.
    Each `analyse_batch` (LLM) judges relevance and extracts seniority and skills per posting.
 6. **Count in Python.** `aggregate` computes every number: demand, salary, skills, employers,
-   confidence levels and the outlook label. `write_brief` lets the model word the brief, but
+   confidence levels and the outlook label. The weekly rate covers the whole date range:
+   Adzuna's match count, scaled by the share of downloaded ads that were unique and relevant. `write_brief` lets the model word the brief, but
    accepts a sentence only if every number in it matches Python's figures exactly.
    `render` writes `brief.json`, `brief.md` and `questions.md` and saves your preferences.
 
@@ -123,7 +125,7 @@ streamlit run app.py
 
 Type a role and a place, or click one of the two examples. Optional chips set seniority, work
 mode and salary currency. While the run streams, a step tracker shows each stage with a count
-(postings fetched, duplicates removed, "batch 3 / 5"). If the agent has questions, a card asks
+(for example "200 of 4,048 matches fetched", duplicates removed, "batch 3 / 5"). If the agent has questions, a card asks
 them and **Continue** resumes the same run. The finished brief shows the outlook, summary, key
 numbers, a skills chart, top employers, insights with confidence chips, recommendations, run
 notes, the decision trail, an evidence table you can filter by insight, and JSON and Markdown
@@ -193,7 +195,7 @@ each scored 0, 1 or 2 (at or above the first cut-off scores 1, the second scores
 
 | Signal | Cut-offs |
 |--------|----------|
-| Volume: relevant postings per week | 10, 30 |
+| Volume: relevant postings per week, over the whole date range | 10, 30 |
 | Employers: distinct employers hiring | 10, 30 |
 | Seniority: share of senior or lead postings | 25%, 50% |
 | Specialisation: share of the most requested skill (scored the other way round) | below 50% scores 1, below 30% scores 2 |
@@ -210,11 +212,12 @@ each scored 0, 1 or 2 (at or above the first cut-off scores 1, the second scores
 - **Short ad text.** Adzuna returns a short extract of each ad (about 500 characters), so skills
   mentioned only deep in an ad are missed. Skills come from the title and that extract, shares
   are "share of postings that mention it in the visible text", and the run notes say so.
-- **Weekly rate on capped searches.** Each search stops at the newest postings it needs (200 by
-  default). In a busy market those can span only a few days, so "postings per week" is
-  measured over the days actually covered, and the brief says when that is much shorter than
-  the period searched. Two runs on different days can give quite different weekly rates (the
-  committed Texas sample covers 24 days; a later live run covered 6), which can move the outlook.
+- **Volume in busy markets is an estimate.** Each search downloads only the newest postings it
+  needs (200 by default), which in a busy market span a few days. Adzuna also reports how many
+  ads match over the whole date range, and the weekly rate scales that count by the share of
+  downloaded ads that were unique and relevant. That assumes older ads look like the newest
+  ones. Skills, salaries and employers still come from the downloaded postings, and the brief
+  says when the rate is an estimate.
 - **Salary period** detection is heuristic for ambiguous values (for example, a bare 45 could be
   hourly). Adzuna's own salary estimates are always left out.
 - **The outlook is demand-side only.** Postings show how much employers are hiring, not how

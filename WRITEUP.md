@@ -41,10 +41,12 @@ run passed through with the reason it gave for the next step.
 
 ## Failure modes (honest)
 
-- **Weekly rate is fragile in busy markets.** Searches stop at the newest ~200 postings, which
-  in Texas can span 3 to 24 days depending on the day. The rate is measured over the days
-  actually covered, and the brief says so, but the outlook can still flip: the committed Texas
-  sample is Competitive, while a later run on a 6-day window was Hard to fill.
+- **The weekly rate was fragile in busy markets (changed).** Searches stop at the newest ~200
+  postings, which in Texas span 3 to 24 days depending on the day. Measuring the rate over
+  those days let the outlook flip between runs (Competitive on a 24-day window, Hard to fill
+  on a 6-day one). The rate now scales Adzuna's match count for the whole date range by the
+  share of downloaded ads that were unique and relevant. That is steadier, but it assumes older
+  ads look like the newest ones, and the brief says when the rate is an estimate.
 - **Skills are undercounted.** Adzuna gives about 500 characters of each ad, so SQL shows up
   in only 9% of Bangalore data analyst ads, very likely an undercount. Shares are labelled as
   "mention it in the visible text", and most skill insights come out Low or Medium.
@@ -66,8 +68,8 @@ run passed through with the reason it gave for the next step.
 
 ## What's next
 
-1. Measure volume from Adzuna's total result `count` for the date range instead of the capped
-   window, so the weekly rate and the outlook are stable between runs.
+1. Sample a few pages from across the date range, not only the newest, so the relevance share
+   behind the volume estimate is not taken from the freshest ads alone.
 2. Postgres checkpointer and store (`PERSISTENCE=postgres`) so pauses and preferences survive
    restarts and sleeping hosts.
 3. A small labelled evaluation set of briefs (relevance, salary period, skills) run in CI

@@ -1,7 +1,7 @@
 """Pure logic behind the web app: request text, plan edits, the step tracker, stream updates."""
 
 from scout import config
-from scout.schemas import SearchPlan
+from scout.schemas import SearchCount, SearchPlan
 from tests.factories import make_request
 from ui.inputs import LOCAL_CURRENCY, RequestChoices, compose_request, plan_changes
 from ui.run import as_updates
@@ -101,6 +101,13 @@ def test_tracker_counts_fetched_postings_and_batches() -> None:
     assert tracker.details["Cleaning"] == "85 kept, 5 duplicates removed"
     assert tracker.details["Analysing"] == "batch 1 / 3"
     assert batch_count(len(candidates)) == 3
+
+
+def test_tracker_shows_how_many_matches_adzuna_has_when_a_search_is_capped() -> None:
+    tracker = Tracker()
+    counts = [SearchCount(title="Engineer", max_days_old=30, fetched=200, total=4048)]
+    record(tracker, "tools", [{"raw_postings": [object()] * 200, "search_counts": counts}])
+    assert tracker.details["Fetching"] == "200 of 4,048 matches fetched"
 
 
 def test_waiting_step_says_what_it_waits_for() -> None:

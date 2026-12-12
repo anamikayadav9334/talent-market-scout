@@ -16,6 +16,7 @@ from scout.schemas import (
     ParsedRequest,
     Posting,
     PostingExtraction,
+    SearchCount,
     SearchPlan,
     UserPrefs,
 )
@@ -29,6 +30,7 @@ CHECKPOINT_TYPES = (
     QA,
     SearchPlan,
     Posting,
+    SearchCount,
     PostingExtraction,
     MarketStats,
     MarketBrief,
@@ -55,6 +57,7 @@ class AgentState(TypedDict):
     retry_count: int  # broaden
     messages: Annotated[list, add_messages]  # fetch_agent, tools: audit log only
     raw_postings: Annotated[list[Posting], operator.add]  # tools, direct_fetch: every fetch appends
+    search_counts: Annotated[list[SearchCount], operator.add]  # tools, direct_fetch: per search
 
     # cleaned
     candidates: list[Posting]  # clean: deduped + lenient title filter
@@ -86,6 +89,7 @@ def initial_state(raw_request: str, user_id: str) -> AgentState:
         retry_count=0,
         messages=[],
         raw_postings=[],
+        search_counts=[],
         candidates=[],
         dropped={},
         extractions=[],

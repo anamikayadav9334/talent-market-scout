@@ -8,7 +8,13 @@ from langchain_core.messages import BaseMessage
 import scout.nodes.aggregate as aggregate_node
 from scout.nodes.aggregate import aggregate
 from scout.nodes.write_brief import write_brief
-from scout.schemas import BriefProse, InsightSentence, PostingExtraction, SearchPlan
+from scout.schemas import (
+    BriefProse,
+    InsightSentence,
+    PostingExtraction,
+    SearchCount,
+    SearchPlan,
+)
 from scout.state import initial_state
 from tests.factories import FrozenClock, make_posting, make_request
 from tests.fakes import FakeLLM, fake_brief
@@ -183,25 +189,44 @@ async def test_a_summary_that_names_no_lead_skill_is_replaced(fake_llm: FakeLLM)
     assert brief.recommendations.lead_skills == ["Python", "SQL"], "the template's own skills"
 
 
-async def test_the_weekly_rate_says_how_many_days_it_covers(fake_llm: FakeLLM) -> None:
+async def test_the_weekly_rate_spreads_the_postings_over_the_days_searched(
+    fake_llm: FakeLLM,
+) -> None:
+    """Every matching ad was downloaded, so the count is exact and needs no estimate."""
     fake_llm.fail_everything()  # so the brief shows the template's own wording
     brief = (await write_brief(await state_after_aggregate(max_age=4)))["brief"]
 
-    demand = brief.insights[0].text
-    assert demand.startswith("60 relevant postings going back 3.0 days, about 140 a week")
-    assert "going back 3.0 days, about 140 a week" in brief.summary
-    assert (
-        "The relevant postings go back only 3.0 days of the 30 days searched, so the weekly rate "
-        "is measured over those 3.0 days."
-    ) in brief.run_notes.assumptions, "no 'because' clause: the target was not reached"
+    assert brief.insights[0].text.startswith(
+        "60 relevant postings over the last 30 days, about 14 a week; "
+    )
+    assert "over the last 30 days, about 14 a week." in brief.summary
+    assert not any("Adzuna lists" in note for note in brief.run_notes.assumptions)
 
 
-async def test_a_window_much_shorter_than_the_search_is_explained(fake_llm: FakeLLM) -> None:
-    plan = SearchPlan(title_variants=["Data Analyst", "BI Analyst"], where="Bangalore",
-                      target_count=60)  # fmt: skip
-    brief = (await write_brief(await state_after_aggregate(max_age=4, plan=plan)))["brief"]
+async def test_a_capped_search_estimates_the_volume_from_adzunas_total(
+    fake_llm: FakeLLM,
+) -> None:
+    """Adzuna counts 1,200 matches; the 120 downloaded hold 60 unique, relevant postings."""
+    fake_llm.fail_everything()
+    counts = [
+        SearchCount(title=title, max_days_old=30, fetched=60, total=600)
+        for title in ("Data Analyst", "BI Analyst")
+    ]
+    downloaded = [make_posting(number) for number in range(120)]
+    state = await state_after_aggregate(search_counts=counts, raw_postings=downloaded)
+    brief = (await write_brief(state))["brief"]
 
-    assert (
-        "The relevant postings go back only 3.0 days of the 30 days searched because the search "
-        "stops at the newest 60 postings, so the weekly rate is measured over those 3.0 days."
-    ) in brief.run_notes.assumptions
+    assert brief.insights[0].text == (
+        "Adzuna lists 1,200 matching ads from the last 30 days, an estimated 600 of them "
+        "relevant (about 140 a week); the other figures come from the newest 60."
+    ), "no 7-day share: the newest postings are recent by construction"
+    assert brief.summary.startswith(
+        "An estimated 600 relevant Data Analyst postings appeared in Bangalore (within 25 km) "
+        "over the last 30 days, about 140 a week; the figures below come from the newest 60."
+    )
+    note = next(note for note in brief.run_notes.assumptions if "Adzuna lists" in note)
+    assert note.startswith(
+        "Adzuna lists 1,200 matching ads for these searches over the last 30 days (an ad found "
+        "by two searches counts twice), but only the newest 120 were downloaded."
+    )
+    assert "come from the downloaded postings only" in note

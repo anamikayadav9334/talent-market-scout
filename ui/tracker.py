@@ -43,6 +43,7 @@ class Tracker:
     waiting: str | None = None  # the step paused for the user, if any
     finished: bool = False
     fetched: int = 0
+    matching: int = 0  # Adzuna's count of every match, at least fetched
     batches_total: int = 0
     batches_done: int = 0
 
@@ -53,6 +54,7 @@ def record(tracker: Tracker, node: str, updates: list[dict[str, Any]]) -> None:
     tracker.waiting = None
     for update in updates:
         tracker.fetched += len(update.get("raw_postings", []))
+        tracker.matching += sum(counts.total for counts in update.get("search_counts", []))
         if node == "clean":
             tracker.batches_total = batch_count(len(update["candidates"]))
             tracker.batches_done = 0
@@ -101,6 +103,8 @@ def step_detail(tracker: Tracker, node: str, update: dict[str, Any]) -> str | No
     if node == "approve_plan":
         return "edit needs fixing" if update.get("plan_error") else "plan approved"
     if "raw_postings" in update:
+        if tracker.matching > tracker.fetched:
+            return f"{count(tracker.fetched)} of {count(tracker.matching)} matches fetched"
         return f"{count(tracker.fetched)} postings fetched"
     if node == "broaden":
         return f"{count(tracker.fetched)} fetched, widening (retry {update['retry_count']})"

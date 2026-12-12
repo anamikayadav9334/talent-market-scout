@@ -1,6 +1,7 @@
 """aggregate: compute every number and label in the brief. No LLM; the single source of truth.
 
-Reads candidates, extractions, raw_postings, request. Writes stats and run_notes.
+Reads candidates, extractions, raw_postings, search_counts, plan, request. Writes stats and
+run_notes.
 
 The relevant set is the candidates the model judged relevant. If it is empty (no candidates,
 or every one rejected), the stats are still built, with zeros and Low confidence, and
@@ -29,8 +30,8 @@ SENIOR_LEVELS = ("senior", "lead")
 
 async def aggregate(state: AgentState) -> dict:
     """Merge the batch results into MarketStats."""
-    request = state["request"]
-    assert request is not None, "aggregate runs after intake"
+    request, search_plan = state["request"], state["plan"]
+    assert request is not None and search_plan is not None, "aggregate runs after plan"
     now = datetime.now(UTC)
     candidates = state["candidates"]
     rows = {row.posting_id: row for row in state["extractions"]}
@@ -39,7 +40,15 @@ async def aggregate(state: AgentState) -> dict:
     analysed = sum(posting.id in rows for posting in candidates)
     coverage = analysed / sent if sent else 0.0
 
-    demand = stats.demand_stats(relevant, now)
+    volume = stats.relevant_volume(
+        state["search_counts"],
+        fetched=len(state["raw_postings"]),
+        candidates=len(candidates),
+        analysed=analysed,
+        relevant=len(relevant),
+        default_window=search_plan.max_days_old,
+    )
+    demand = stats.demand_stats(relevant, now, volume)
     country_currency = SUPPORTED_COUNTRIES.get(request.country_code, ("", request.currency))[1]
     hints = {posting.id: rows[posting.id].pay_period_hint for posting in relevant}
     salary = salary_stats(relevant, hints, country_currency, request.currency)
