@@ -158,6 +158,7 @@ def employers_draft(market: MarketStats) -> InsightSentence:
 
 
 def draft(metric_key: str, text: str) -> InsightSentence:
+    """One Python-written insight sentence, tagged with the metric it describes."""
     return InsightSentence(metric_key=metric_key, text=text)
 
 
