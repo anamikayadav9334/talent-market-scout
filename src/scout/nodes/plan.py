@@ -73,7 +73,9 @@ def title_variants(titles: list[str], request: ParsedRequest) -> list[str]:
 def add_title(titles: list[str], title: str, remote: bool) -> None:
     """Append a title unless it is blank or already there (ignoring case)."""
     title = title.strip()
+    if not title:
+        return
     if remote and "remote" not in title.lower():
         title = f"{title} remote"
-    if title and title.lower() not in (kept.lower() for kept in titles):
+    if title.lower() not in (kept.lower() for kept in titles):
         titles.append(title)

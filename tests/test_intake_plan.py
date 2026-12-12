@@ -83,3 +83,11 @@ def test_title_variants_are_padded_to_two_and_capped_at_four() -> None:
 def test_remote_searches_say_remote() -> None:
     request = make_request(location_scope="remote", where="")
     assert all("remote" in title.lower() for title in title_variants(["BI Analyst"], request))
+
+
+def test_blank_titles_are_skipped_even_for_remote_searches() -> None:
+    request = make_request(location_scope="remote", where="")
+    assert title_variants(["  ", "BI Analyst"], request) == [
+        "Data Analyst remote",
+        "BI Analyst remote",
+    ]

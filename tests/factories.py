@@ -15,7 +15,7 @@ def make_posting(number: int, days_old: int = 1, title: str = "Data Analyst") ->
     return Posting(
         id=f"posting-{number}",
         title=title,
-        company=f"Company {number % 7}",
+        company=f"Company {number}",
         location="Bangalore, Karnataka",
         created=TEST_NOW - timedelta(days=days_old),
         salary_min=800000,
