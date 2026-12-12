@@ -1,59 +1,393 @@
-"""write_brief: write the brief's prose around the numbers from aggregate.
+"""write_brief: write the brief's words around the numbers from aggregate.
 
-Reads stats, request, clarifications, dropped, retry_count, errors. Writes brief, run_notes.
+Reads stats, request, plan, clarifications, dropped, retry_count, errors.
+Writes brief, run_notes and, if the models fail, errors.
 
-STUB: a fixed template until build step 7 adds the LLM prose, the Python overwrite of
-every number and label, and the template fallback.
+Python first writes the whole brief as a plain template, every number already in it. The
+model then rewrites the wording and picks lead skills and a job title. A model sentence is
+kept only if every number in it also appears in Python's version; skills and titles must
+come from the stats. Confidence, counts, evidence, the salary band and the outlook label
+always come from MarketStats. If both models fail, the template ships as it is.
 """
 
+import logging
+import re
 from datetime import UTC, datetime
 
+from scout import llm, prompts
+from scout.config import (
+    FX_UNITS_PER_USD,
+    INSIGHT_SKILLS,
+    LEAD_SKILLS,
+    MIN_CANDIDATES,
+    RECENT_DAYS_SHORT,
+    SALARY_MIN_POSTINGS,
+    SUPPORTED_COUNTRIES,
+)
+from scout.render import count, money, percent, rate
 from scout.schemas import (
+    BriefProse,
     HiringOutlook,
     Insight,
+    InsightSentence,
     MarketBrief,
+    MarketStats,
+    ParsedRequest,
     Recommendations,
     RunNotes,
     SalaryBand,
+    SearchPlan,
 )
 from scout.state import AgentState
+from scout.stats import DEMAND, EMPLOYERS, SALARY, skill_key
+
+logger = logging.getLogger(__name__)
+
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
 async def write_brief(state: AgentState) -> dict:
-    """Build the MarketBrief from MarketStats."""
-    stats, request = state["stats"], state["request"]
-    assert stats is not None and request is not None, "write_brief runs after aggregate"
-    demand_insight = Insight(
-        text=f"{stats.relevant} relevant postings were found.",
-        confidence=stats.confidence.get("demand", "Low"),
-        n_postings=stats.relevant,
-        metric_key="demand",
-        evidence_ids=stats.evidence_ids.get("demand", []),
-    )
+    """Template first, model wording second, numbers always from MarketStats."""
+    market, request, search_plan = state["stats"], state["request"], state["plan"]
+    assert market and request and search_plan, "write_brief runs after aggregate"
+    area = search_area(search_plan, request)
+    template = template_prose(market, request, search_plan, area)
+    errors: list[str] = []
+    prose = None
+    if market.relevant:  # with no data there is nothing for the model to word
+        prose, errors = await ask_model(brief_data(market, request, area, template, state))
+    final, replaced = settle_prose(prose, template, market)
+
     brief = MarketBrief(
         role=request.normalised_title,
-        location=request.where or request.location_raw,
+        location=area,
         generated_at=datetime.now(UTC),
-        summary=f"Stub brief for {request.normalised_title} from {stats.relevant} postings.",
-        insights=[demand_insight],
+        summary=final.summary,
+        insights=insights(final, market),
         recommendations=Recommendations(
-            job_title=stats.top_titles[0].name if stats.top_titles else request.normalised_title,
+            job_title=final.job_title,
             salary_band=SalaryBand(
-                low=stats.salary.p25, high=stats.salary.p75, currency=stats.salary.currency
+                low=market.salary.p25, high=market.salary.p75, currency=market.salary.currency
             ),
-            lead_skills=[skill.name for skill in stats.skills[:3]],
+            lead_skills=final.lead_skills,
         ),
-        outlook=HiringOutlook(label=stats.outlook_label, reason="Stub reason."),
-        run_notes=RunNotes(
-            questions_and_answers=state["clarifications"],
-            postings_fetched=stats.postings_fetched,
-            candidates=stats.candidates,
-            relevant=stats.relevant,
-            analysed=stats.analysed,
-            dropped=state["dropped"],
-            retries_used=state["retry_count"],
-            assumptions=[],
-            errors=state["errors"],
-        ),
+        outlook=HiringOutlook(label=market.outlook_label, reason=final.outlook_reason),
+        run_notes=run_notes(state, market, request, area, errors),
     )
-    return {"brief": brief, "run_notes": ["write_brief: brief written"]}
+    return {"brief": brief, "run_notes": [describe(prose, replaced, market)], "errors": errors}
+
+
+# --- The template ---------------------------------------------------------------------------
+
+
+def template_prose(
+    market: MarketStats, request: ParsedRequest, search_plan: SearchPlan, area: str
+) -> BriefProse:
+    """The whole brief in plain Python wording; used as is if the models fail."""
+    skills = [skill.name for skill in market.skills[:LEAD_SKILLS]]
+    return BriefProse(
+        summary=template_summary(market, request, search_plan, area, skills),
+        insight_sentences=insight_drafts(market),
+        outlook_reason=template_reason(market),
+        lead_skills=skills,
+        job_title=template_title(market, request),
+    )
+
+
+def insight_drafts(market: MarketStats) -> list[InsightSentence]:
+    """One sentence per insight, with every number written exactly as the brief shows it."""
+    if not market.relevant:
+        return [draft(DEMAND, "No relevant postings were found, so there are no market figures.")]
+    demand, salary = market.demand, market.salary
+    drafts = [
+        draft(
+            DEMAND,
+            f"{count(demand.relevant)} relevant postings, about {rate(demand.postings_per_week)} "
+            f"a week; {percent(demand.share_last_7_days)} were posted in the last "
+            f"{RECENT_DAYS_SHORT} days.",
+        ),
+        employers_draft(market),
+    ]
+    if salary.sufficient:
+        text = (
+            f"The median stated salary is {money(salary.median, salary.currency)} a year; the "
+            f"middle half pay {money(salary.p25, salary.currency)} to "
+            f"{money(salary.p75, salary.currency)}, from {count(salary.n_with_salary)} postings "
+            f"that state pay ({percent(salary.disclosure_share)} of relevant postings)."
+        )
+    else:
+        text = (
+            f"Only {count(salary.n_with_salary)} postings state pay, too few for a salary "
+            f"figure (at least {SALARY_MIN_POSTINGS} are needed)."
+        )
+    drafts.append(draft(SALARY, text))
+    for skill in market.skills[:INSIGHT_SKILLS]:
+        text = (
+            f"{skill.name} is asked for in {percent(skill.share)} of relevant postings "
+            f"({count(skill.count)})."
+        )
+        drafts.append(draft(skill_key(skill.name), text))
+    return drafts
+
+
+def employers_draft(market: MarketStats) -> InsightSentence:
+    """How many employers are hiring and who is most active."""
+    demand = market.demand
+    if not demand.top_employers:
+        return draft(EMPLOYERS, "The relevant postings do not name their employers.")
+    top = demand.top_employers[0]
+    if top.count == 1:
+        employers = count(demand.distinct_employers)
+        return draft(EMPLOYERS, f"{employers} employers are hiring, each with a single posting.")
+    return draft(
+        EMPLOYERS,
+        f"{count(demand.distinct_employers)} employers are hiring; {top.name} has the most "
+        f"postings ({count(top.count)}).",
+    )
+
+
+def draft(metric_key: str, text: str) -> InsightSentence:
+    return InsightSentence(metric_key=metric_key, text=text)
+
+
+def template_summary(
+    market: MarketStats,
+    request: ParsedRequest,
+    search_plan: SearchPlan,
+    area: str,
+    skills: list[str],
+) -> str:
+    """Two or three sentences: how much hiring, what it pays, what to do."""
+    role, days = request.normalised_title, search_plan.max_days_old
+    if not market.relevant:
+        broader = ", ".join(search_plan.broader_titles) or "a broader job title"
+        return (
+            f"No relevant {role} postings were found in {area} over the last {days} days, so "
+            f"this brief has no market figures. Try {broader}, or a wider area."
+        )
+    salary = market.salary
+    if salary.sufficient:
+        pay = (
+            f"The middle half of stated salaries is {money(salary.p25, salary.currency)} to "
+            f"{money(salary.p75, salary.currency)} a year."
+        )
+    else:
+        pay = "Too few postings state pay to recommend a salary band."
+    lead = f" Lead the job ad with {', '.join(skills)}." if skills else ""
+    return (
+        f"{count(market.relevant)} relevant {role} postings were found in {area} over the "
+        f"last {days} days, about {rate(market.demand.postings_per_week)} a week. {pay}{lead}"
+    )
+
+
+def template_reason(market: MarketStats) -> str:
+    """Why the outlook label fits, from the same signals that chose it."""
+    if not market.relevant:
+        return "No postings, so no evidence either way."
+    signals, demand = market.outlook_signals, market.demand
+    weekly, employers = rate(demand.postings_per_week), count(demand.distinct_employers)
+    if market.outlook_label == "Hard to fill":
+        reasons = []
+        if signals["seniority"] == 2:
+            reasons.append("most roles are senior or lead")
+        if signals["specialisation"] == 2:
+            reasons.append("even the most requested skill appears in few postings")
+        return (
+            f"About {weekly} postings a week with varying pay show strong demand, and "
+            f"{' and '.join(reasons)}."
+        )
+    if market.outlook_label == "Competitive":
+        return f"{employers} employers post about {weekly} roles a week, so candidates have choice."
+    return (
+        f"Demand is moderate (about {weekly} postings a week from {employers} employers), "
+        "so a fair offer should attract candidates."
+    )
+
+
+def template_title(market: MarketStats, request: ParsedRequest) -> str:
+    """The requested title if it is among the common ones, else the most common title."""
+    titles = [title.name for title in market.top_titles]
+    if request.normalised_title.lower() in (title.lower() for title in titles):
+        return request.normalised_title
+    return titles[0] if titles else request.normalised_title
+
+
+# --- The model ------------------------------------------------------------------------------
+
+
+async def ask_model(data: dict) -> tuple[BriefProse | None, list[str]]:
+    """One structured call; None and an error note if both models fail."""
+    try:
+        model = llm.get_structured(BriefProse)
+        return await model.ainvoke(prompts.brief_messages(data)), []
+    except Exception as error:
+        logger.warning("write_brief model call failed: %s", error)
+        return None, [f"write_brief: the models were unavailable ({error}); used template prose"]
+
+
+def brief_data(
+    market: MarketStats, request: ParsedRequest, area: str, template: BriefProse, state: AgentState
+) -> dict:
+    """The small JSON the model sees: drafts, label, signals and the lists to choose from."""
+    return {
+        "role": request.normalised_title,
+        "location": area,
+        "seniority": request.seniority or "all levels",
+        "answers": [qa.model_dump() for qa in state["clarifications"]],
+        "summary_draft": template.summary,
+        "insight_drafts": [sentence.model_dump() for sentence in template.insight_sentences],
+        "outlook": {
+            "label": market.outlook_label,
+            "signals_0_to_2": market.outlook_signals,
+            "reason_draft": template.outlook_reason,
+        },
+        "top_skills": [skill.name for skill in market.skills],
+        "top_titles": [title.name for title in market.top_titles],
+    }
+
+
+def settle_prose(
+    prose: BriefProse | None, template: BriefProse, market: MarketStats
+) -> tuple[BriefProse, int]:
+    """Keep the model's wording only where it is safe; count the pieces replaced."""
+    if prose is None:
+        return template, 0
+    rejected = 0
+    written = {sentence.metric_key: sentence.text for sentence in prose.insight_sentences}
+    sentences = []
+    for sentence in template.insight_sentences:
+        text = written.get(sentence.metric_key, "")
+        if not uses_known_numbers(text, sentence.text):
+            text, rejected = sentence.text, rejected + 1
+        sentences.append(InsightSentence(metric_key=sentence.metric_key, text=text.strip()))
+
+    template_text = " ".join(
+        [template.summary, template.outlook_reason]
+        + [sentence.text for sentence in template.insight_sentences]
+    )
+    summary, reason = prose.summary, prose.outlook_reason
+    if not uses_known_numbers(summary, template_text):
+        summary, rejected = template.summary, rejected + 1
+    if not uses_known_numbers(reason, template_text):
+        reason, rejected = template.outlook_reason, rejected + 1
+    return BriefProse(
+        summary=summary.strip(),
+        insight_sentences=sentences,
+        outlook_reason=reason.strip(),
+        lead_skills=known_skills(prose.lead_skills, market) or template.lead_skills,
+        job_title=known_title(prose.job_title, market) or template.job_title,
+    ), rejected
+
+
+def uses_known_numbers(written: str, trusted: str) -> bool:
+    """True if the text is not empty and every number in it appears in the trusted text."""
+    return bool(written.strip()) and set(NUMBER.findall(written)) <= set(NUMBER.findall(trusted))
+
+
+def known_skills(chosen: list[str], market: MarketStats) -> list[str]:
+    """The model's lead skills that really are top skills, in the stats' spelling."""
+    top = {skill.name.lower(): skill.name for skill in market.skills}
+    picked = [top[name.strip().lower()] for name in chosen if name.strip().lower() in top]
+    return list(dict.fromkeys(picked))[:LEAD_SKILLS]
+
+
+def known_title(chosen: str, market: MarketStats) -> str | None:
+    """The model's job title if it is one of the top titles."""
+    titles = {title.name.lower(): title.name for title in market.top_titles}
+    return titles.get(chosen.strip().lower())
+
+
+# --- Assembling the brief -------------------------------------------------------------------
+
+
+def insights(final: BriefProse, market: MarketStats) -> list[Insight]:
+    """Each sentence with its confidence, sample size and evidence from MarketStats."""
+    sample = {SALARY: market.salary.n_with_salary}
+    return [
+        Insight(
+            text=sentence.text,
+            confidence=market.confidence.get(sentence.metric_key, "Low"),
+            n_postings=sample.get(sentence.metric_key, market.relevant),
+            metric_key=sentence.metric_key,
+            evidence_ids=market.evidence_ids.get(sentence.metric_key, []),
+        )
+        for sentence in final.insight_sentences
+    ]
+
+
+def run_notes(
+    state: AgentState, market: MarketStats, request: ParsedRequest, area: str, errors: list[str]
+) -> RunNotes:
+    """Counts, questions, assumptions, everything left out and every error."""
+    salary_left_out = {
+        f"salary {reason}": number for reason, number in market.salary_excluded.items()
+    }
+    return RunNotes(
+        questions_and_answers=state["clarifications"],
+        postings_fetched=market.postings_fetched,
+        candidates=market.candidates,
+        relevant=market.relevant,
+        analysed=market.analysed,
+        dropped={**state["dropped"], **salary_left_out},
+        retries_used=state["retry_count"],
+        assumptions=assumptions(state, market, request, area),
+        errors=[*state["errors"], *errors],
+    )
+
+
+def assumptions(
+    state: AgentState, market: MarketStats, request: ParsedRequest, area: str
+) -> list[str]:
+    """Every default and limit a reader should know about, worked out from the run."""
+    search_plan = state["plan"]
+    assert search_plan is not None
+    notes = [
+        f"Search area: {area}; postings from the last {search_plan.max_days_old} days.",
+        "Pay is per year; hourly, daily and monthly pay was converted at 2,080 hours, "
+        "260 days or 12 months a year. Salaries Adzuna estimated were not used.",
+    ]
+    country_currency = SUPPORTED_COUNTRIES.get(request.country_code, ("", request.currency))[1]
+    if market.salary.currency != country_currency:
+        units = FX_UNITS_PER_USD[country_currency] / FX_UNITS_PER_USD[market.salary.currency]
+        notes.append(
+            f"Salaries were converted from {country_currency} at a fixed rate: "
+            f"1 {market.salary.currency} = {units:,.2f} {country_currency}."
+        )
+    if request.seniority is None:
+        notes.append("All seniority levels are included.")
+    if not request.is_clear:
+        notes.append("Some details were still unclear after the questions, so defaults were used.")
+    if state["retry_count"]:
+        notes.append(
+            f"The search was widened {state['retry_count']} time(s) because there were fewer "
+            f"than {MIN_CANDIDATES} candidates."
+        )
+    if market.candidates > market.sent_for_analysis:
+        notes.append(f"Only the newest {market.sent_for_analysis} candidates were analysed.")
+    if market.analysed < market.sent_for_analysis:
+        notes.append(f"{market.analysed} of {market.sent_for_analysis} postings were analysed.")
+    notes.append(
+        "Skills come from the short extract of each ad the job API shares (about 500 "
+        "characters), so skill shares understate how often a skill is asked for."
+    )
+    notes.append("The outlook reads demand from postings; it cannot see how many candidates exist.")
+    return notes
+
+
+def search_area(search_plan: SearchPlan, request: ParsedRequest) -> str:
+    """The area the numbers cover, after any widening: 'Bangalore (within 50 km)'."""
+    country = SUPPORTED_COUNTRIES.get(request.country_code, (request.country_code.upper(), ""))[0]
+    if not search_plan.where:
+        return f"all of {country}"
+    if search_plan.distance_km:
+        return f"{search_plan.where} (within {search_plan.distance_km} km)"
+    return search_plan.where
+
+
+def describe(prose: BriefProse | None, replaced: int, market: MarketStats) -> str:
+    """The run note: whose words the brief uses and how many pieces were replaced."""
+    if not market.relevant:
+        return "write_brief: no relevant postings, template brief explains why -> render"
+    if prose is None:
+        return "write_brief: models unavailable, template prose used -> render"
+    return f"write_brief: model wording used, {replaced} piece(s) failed the number check -> render"

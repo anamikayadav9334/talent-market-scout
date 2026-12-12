@@ -1,5 +1,7 @@
 """Fetching: the search_jobs tool's Command, the model's tool calls, and the direct fallback."""
 
+import json
+
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import Command
@@ -41,12 +43,12 @@ async def test_tool_command_puts_postings_in_raw_postings() -> None:
     )
     assert isinstance(result, Command)
     postings = result.update["raw_postings"]
-    assert len(postings) == SEARCH_ARGS["max_results"]
+    assert postings
     assert all(posting.source_query == "Data Analyst" for posting in postings)
     (message,) = result.update["messages"]
     assert isinstance(message, ToolMessage)
+    assert message.content.startswith(f"{len(postings)} postings for 'Data Analyst' (titles only)")
     assert "\n" not in message.content, "the model only sees a one-line summary"
-    assert "50 postings for 'Data Analyst' (titles only)" in message.content
 
 
 async def test_failed_search_becomes_an_error_message_not_a_crash(
@@ -136,3 +138,15 @@ def test_offline_replays_fixtures_for_the_same_country_only() -> None:
                           max_results=1000)  # fmt: skip
     assert len(offline_postings(params)) > 0
     assert offline_postings(SearchParams(**{**params.__dict__, "country": "nz"})) == []
+
+
+def test_offline_replays_the_whole_saved_search_for_every_title() -> None:
+    """Each title search gets the full saved answer; clean removes the repeats.
+
+    Cutting each replay to its share of the target would give every search the same newest
+    few postings, so an offline run would see only a slice of the saved sample.
+    """
+    params = SearchParams(title="BI Analyst", where="Bangalore", country="in", max_days_old=30,
+                          max_results=67)  # fmt: skip
+    saved = json.loads((config.FIXTURE_DIR / "data-analyst-bangalore.json").read_text())
+    assert len(offline_postings(params)) == sum(len(page["results"]) for page in saved["pages"])

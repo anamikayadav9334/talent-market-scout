@@ -226,16 +226,19 @@ async def fetch_postings(params: SearchParams, offline: bool = False) -> list[Po
 
 
 def offline_postings(params: SearchParams) -> list[Posting]:
-    """Postings from the saved fixtures for the same country, ignoring the other filters.
+    """The whole saved search for the same country, whatever the title or other filters.
 
-    Only the sample searches were saved, so other countries return nothing offline.
+    Every title search replays the same saved answer and clean removes the repeats. Cutting
+    each replay to max_results would hand every search the same newest few postings, so an
+    offline run would only ever see a slice of the sample. Only the sample searches were
+    saved, so other countries return nothing offline.
     """
     postings: list[Posting] = []
     for path in sorted(config.FIXTURE_DIR.glob("*.json")):
         fixture = json.loads(path.read_text())
         if fixture["params"]["country"] == params.country:
             postings += postings_from_pages(fixture["pages"], params.title)
-    return postings[: params.max_results]
+    return postings
 
 
 def postings_from_pages(pages: list[dict[str, Any]], source_query: str) -> list[Posting]:
