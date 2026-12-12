@@ -1,5 +1,7 @@
-/* Monochrome design tokens (section 17). Component styles are added with the UI in build step 9.
-   Selectors target data-testid attributes without tag names (section 22, alignment rule 6). */
+/* Monochrome design system (section 17). No colour: emphasis comes from weight, size,
+   inversion and spacing. Streamlit parts are styled through data-testid attributes without
+   tag names (section 22, alignment rule 6); everything else uses this app's scout- classes.
+   Inter and JetBrains Mono are loaded by .streamlit/config.toml. */
 :root {
   --scout-background: #0a0a0a;
   --scout-surface: #141414;
@@ -9,4 +11,222 @@
   --scout-radius: 12px;
   --scout-font-text: "Inter", sans-serif;
   --scout-font-mono: "JetBrains Mono", monospace;
+}
+
+/* --- Streamlit parts ------------------------------------------------------------------- */
+[data-testid="stMetricValue"] {
+  font-family: var(--scout-font-mono);
+}
+[data-testid="stMetricLabel"] {
+  color: var(--scout-muted);
+}
+/* Primary buttons are white, so their label is the page colour. */
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] {
+  color: var(--scout-background);
+}
+
+/* --- Step tracker ---------------------------------------------------------------------- */
+[data-testid="stMarkdownContainer"] .scout-tracker {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--scout-border);
+  border-radius: var(--scout-radius);
+  background: var(--scout-surface);
+}
+[data-testid="stMarkdownContainer"] .scout-step {
+  display: grid;
+  grid-template-columns: 1rem 7.5rem 1fr;
+  align-items: start;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  margin: 0;
+}
+.scout-step-mark {
+  margin-top: 0.45rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  border: 1px solid var(--scout-muted);
+}
+.scout-step-detail {
+  padding-top: 0.15rem;
+  font-family: var(--scout-font-mono);
+  font-size: 0.8rem;
+  color: var(--scout-muted);
+}
+.scout-step.is-done .scout-step-mark {
+  background: var(--scout-text);
+  border-color: var(--scout-text);
+}
+.scout-step.is-active .scout-step-mark,
+.scout-step.is-waiting .scout-step-mark {
+  border: 2px solid var(--scout-text);
+  animation: scout-pulse 1.2s ease-in-out infinite;
+}
+.scout-step.is-active .scout-step-name,
+.scout-step.is-waiting .scout-step-name {
+  font-weight: 600;
+}
+.scout-step.is-pending,
+.scout-step.is-skipped {
+  color: var(--scout-muted);
+}
+.scout-step.is-skipped .scout-step-mark {
+  border-style: dashed;
+}
+
+/* --- Brief ----------------------------------------------------------------------------- */
+.scout-outlook {
+  margin: 1rem 0 0.5rem;
+}
+.scout-outlook-label {
+  display: inline-block;
+  padding: 0.55rem 1.25rem;
+  border-radius: 999px;
+  background: var(--scout-text);
+  color: var(--scout-background);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.scout-outlook-reason {
+  margin: 0.5rem 0 0;
+  color: var(--scout-muted);
+}
+.scout-summary {
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+.scout-mono,
+.scout-n,
+.scout-path,
+.scout-notes {
+  font-family: var(--scout-font-mono);
+}
+.scout-chip {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  margin: 0 0.35rem 0.35rem 0;
+  border-radius: 999px;
+  border: 1px solid var(--scout-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.scout-chip.is-high {
+  background: var(--scout-text);
+  color: var(--scout-background);
+}
+.scout-chip.is-low {
+  border-style: dashed;
+  border-color: var(--scout-muted);
+  color: var(--scout-muted);
+}
+.scout-insight,
+.scout-card {
+  margin: 0 0 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--scout-border);
+  border-radius: var(--scout-radius);
+  background: var(--scout-surface);
+}
+.scout-insight p {
+  margin: 0.35rem 0;
+}
+.scout-n {
+  font-size: 0.75rem;
+  color: var(--scout-muted);
+}
+.scout-card-title {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+.scout-card dl {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0;
+}
+.scout-card dt {
+  color: var(--scout-muted);
+}
+.scout-card dd {
+  margin: 0;
+}
+[data-testid="stMarkdownContainer"] .scout-rank {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+[data-testid="stMarkdownContainer"] .scout-rank li {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--scout-border);
+}
+.scout-label {
+  margin: 0.75rem 0 0.25rem;
+  color: var(--scout-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+[data-testid="stMarkdownContainer"] .scout-notes {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.8rem;
+  overflow-wrap: break-word;
+}
+.scout-path {
+  font-size: 0.8rem;
+  color: var(--scout-muted);
+  overflow-wrap: break-word;
+}
+
+/* --- Motion ---------------------------------------------------------------------------- */
+.scout-fade {
+  animation: scout-fade-in 0.4s ease-out;
+}
+@keyframes scout-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes scout-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scout-fade,
+  .scout-step-mark {
+    animation: none !important;
+  }
+}
+
+/* --- Phone width: one column below 640px ----------------------------------------------- */
+@media (max-width: 640px) {
+  [data-testid="stMarkdownContainer"] .scout-step {
+    grid-template-columns: 1rem 7.25rem 1fr;
+  }
+  .scout-step-name {
+    font-size: 0.95rem;
+  }
+  .scout-card dl {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+  .scout-card dd {
+    margin-bottom: 0.5rem;
+  }
+  .scout-outlook-label {
+    font-size: 1.05rem;
+  }
 }

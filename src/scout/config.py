@@ -52,7 +52,16 @@ FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures"  # saved Adzuna responses used
 # --- Human in the loop --------------------------------------------------------------------
 MAX_CLARIFY_ROUNDS = 2  # hard cap so a vague user can never loop the graph forever
 MAX_QUESTIONS = 3  # the brief asks for 1-3 targeted questions
-REQUIRE_PLAN_APPROVAL = False  # default for the plan-approval pause; a run can override it
+# Default for the plan-approval pause. Off unless the REQUIRE_PLAN_APPROVAL secret or
+# environment variable is "true"; the CLI's --approve-plan overrides it for one run.
+REQUIRE_PLAN_APPROVAL = (get_secret("REQUIRE_PLAN_APPROVAL") or "false").lower() == "true"
+
+# --- Web app (section 17, section 18 operational notes) -----------------------------------
+RUNS_PER_SESSION = 5  # new requests per browser session, so a public link can't drain free quota
+# The typed "role, location". The option chips add at most about 75 characters, so the whole
+# request stays under MAX_REQUEST_CHARS and is never cut.
+REQUEST_FIELD_CHARS = 120
+USER_NAME_MAX_CHARS = 40  # "Your name" is only a key for saved preferences
 
 # --- Search plan (section 6 plan, section 19) ---------------------------------------------
 MIN_TITLE_VARIANTS = 2

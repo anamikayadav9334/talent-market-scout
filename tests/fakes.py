@@ -94,9 +94,15 @@ def tagged(text: str, tag: str) -> str:
 
 
 def fake_intake(messages: list[BaseMessage]) -> IntakeResult:
-    """Clear for known cities; asks about a bare 'Engineer', 'Texas' and unsupported countries."""
+    """Clear for known cities; asks about a bare 'Engineer', 'Texas' and unsupported countries.
+
+    Reads the option sentences the web form adds, e.g. 'Data Analyst, Bangalore. Salaries in USD.'
+    """
     human = messages[-1].content
-    role, _, place = (part.strip() for part in tagged(human, "request").partition(","))
+    first, *options = tagged(human, "request").rstrip(".").split(". ")
+    role, _, place = (part.strip() for part in first.partition(","))
+    codes = [option.removeprefix("Salaries in ") for option in options]
+    chosen_currency = next((code for code in codes if code.isupper() and len(code) == 3), None)
     answers = dict(re.findall(r"Q: (.*)\nA: (.*)", tagged(human, "answers")))
     answers = {q: a for q, a in answers.items() if a != "(no answer)"}
     questions = []
@@ -116,7 +122,8 @@ def fake_intake(messages: list[BaseMessage]) -> IntakeResult:
     request = ParsedRequest(
         role=role, normalised_title=role.title(), location_raw=place, where=where,
         where_aliases=aliases, location_scope=scope, country_code=country,
-        country_supported=country != "ng", currency=currency, is_clear=not questions,
+        country_supported=country != "ng", currency=chosen_currency or currency,
+        is_clear=not questions,
     )  # fmt: skip
     return IntakeResult(request=request, ambiguities=questions)
 
