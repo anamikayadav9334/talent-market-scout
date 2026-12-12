@@ -17,4 +17,7 @@ output/
 # The assignment PDF is never committed
 *.pdf
 
+# Local UI design references, kept out of the repo
+Talent Scout UI Flow*.html
+
 .DS_Store
