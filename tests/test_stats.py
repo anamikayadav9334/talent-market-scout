@@ -66,6 +66,23 @@ def test_employers_skip_unnamed_companies_and_count_postings() -> None:
     ]
 
 
+def test_one_employer_with_and_without_a_company_suffix_counts_once() -> None:
+    """Seen live: 'Oracle' (14) and 'Oracle Corporation' (4) were listed as two employers."""
+    relevant = [make_posting(n) for n in range(4)]
+    for posting, company in zip(
+        relevant, ["Oracle", "Oracle", "Oracle Corporation", "Maximus"], strict=True
+    ):
+        posting.company = company
+    result = stats.demand_stats(relevant, TEST_NOW)
+
+    assert result.distinct_employers == 2
+    assert result.top_employers[0] == NameCount(name="Oracle", count=3)
+    assert stats.employer_example_ids(relevant, result.top_employers) == [
+        "posting-0",
+        "posting-3",
+    ]
+
+
 def test_no_relevant_postings_give_zeros_not_errors() -> None:
     result = stats.demand_stats([], TEST_NOW)
     assert (result.relevant, result.postings_per_week, result.median_age_days) == (0, 0, None)

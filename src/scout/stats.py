@@ -29,6 +29,7 @@ from scout.config import (
     TOP_EMPLOYERS,
     TOP_TITLES,
 )
+from scout.nodes.clean import COMPANY_SUFFIX, norm
 from scout.schemas import Confidence, DemandStats, NameCount, Posting, SalaryStats, SkillShare
 
 # metric_key values shared by MarketStats.confidence, evidence_ids and the brief's insights.
@@ -83,14 +84,25 @@ def days_covered(ages: list[float]) -> float:
 
 
 def employer_counts(relevant: list[Posting]) -> Counter[str]:
-    """Relevant postings per named employer."""
-    names = (employer_name(posting) for posting in relevant)
-    return Counter(name for name in names if name)
+    """Relevant postings per named employer. 'Oracle' and 'Oracle Corporation' count as one
+    employer, shown with the spelling most of its postings use."""
+    spellings: dict[str, Counter[str]] = {}
+    for posting in relevant:
+        name = employer_name(posting)
+        if name:
+            spellings.setdefault(employer_key(name), Counter())[name] += 1
+    return Counter({forms.most_common(1)[0][0]: forms.total() for forms in spellings.values()})
 
 
 def employer_name(posting: Posting) -> str:
     """The company name with tidy spaces; empty when the posting does not name one."""
     return " ".join((posting.company or "").split())
+
+
+def employer_key(name: str) -> str:
+    """The name without case, punctuation or a suffix such as 'Inc' or 'Corporation': the
+    same rule clean uses to spot reposts."""
+    return COMPANY_SUFFIX.sub("", norm(name))
 
 
 def top_titles(relevant: list[Posting]) -> list[NameCount]:
@@ -183,6 +195,7 @@ def employer_example_ids(relevant: list[Posting], employers: list[NameCount]) ->
     newest = sorted(relevant, key=lambda posting: posting.created, reverse=True)
     ids: list[str] = []
     for employer in employers[:EVIDENCE_IDS_PER_INSIGHT]:
-        match = next(posting for posting in newest if employer_name(posting) == employer.name)
+        key = employer_key(employer.name)
+        match = next(posting for posting in newest if employer_key(employer_name(posting)) == key)
         ids.append(match.id)
     return ids
