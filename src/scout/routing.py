@@ -19,7 +19,7 @@ from scout.config import (
     MIN_CANDIDATES,
     REQUIRE_PLAN_APPROVAL,
 )
-from scout.schemas import BatchInput, Posting
+from scout.schemas import BatchInput, ParsedRequest, Posting
 from scout.state import AgentState
 
 
@@ -86,14 +86,16 @@ def route_after_clean(state: AgentState) -> Literal["broaden", "aggregate"] | li
         return "broaden"
     if not candidates:
         return "aggregate"
-    return [Send("analyse_batch", batch) for batch in make_batches(candidates)]
+    request = state["request"]
+    assert request is not None, "postings are only fetched after intake"
+    return [Send("analyse_batch", batch) for batch in make_batches(candidates, request)]
 
 
-def make_batches(candidates: list[Posting]) -> list[BatchInput]:
+def make_batches(candidates: list[Posting], request: ParsedRequest) -> list[BatchInput]:
     """Take the freshest MAX_ANALYSE candidates and cut them into batches of BATCH_SIZE."""
     freshest = sorted(candidates, key=lambda posting: posting.created, reverse=True)
     chosen = freshest[:MAX_ANALYSE]
     return [
-        BatchInput(batch_id=number, postings=chosen[start : start + BATCH_SIZE])
+        BatchInput(batch_id=number, postings=chosen[start : start + BATCH_SIZE], request=request)
         for number, start in enumerate(range(0, len(chosen), BATCH_SIZE))
     ]

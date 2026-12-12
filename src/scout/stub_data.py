@@ -1,7 +1,6 @@
-"""Fake analysis results for the stub analyse_batch and aggregate nodes (build step 3).
+"""Fake market stats for the stub aggregate node (build step 3).
 
-Only stub nodes use this module, and it is deleted when the real nodes replace them in build
-step 6.
+Only the stub aggregate uses this module, and it is deleted when the real one replaces it.
 """
 
 import statistics
@@ -18,27 +17,6 @@ from scout.schemas import (
     SalaryStats,
     SkillShare,
 )
-
-NOT_RELEVANT_EVERY = 10  # every 10th posting is judged not relevant
-SKILLS_PER_POSTING = 4
-
-SKILLS = ["SQL", "Python", "Excel", "Power BI", "Tableau", "Statistics", "AWS", "Git"]
-SENIORITY_CYCLE = ["junior", "mid", "mid", "senior", "lead"]
-
-
-def fake_extraction(posting: Posting, position: int) -> PostingExtraction:
-    """What the LLM might read from one posting."""
-    return PostingExtraction(
-        posting_id=posting.id,
-        relevant=position % NOT_RELEVANT_EVERY != NOT_RELEVANT_EVERY - 1,
-        seniority=SENIORITY_CYCLE[position % len(SENIORITY_CYCLE)],
-        skills=_skills_for(position),
-        pay_period_hint="annual",
-    )
-
-
-def _skills_for(number: int) -> list[str]:
-    return [SKILLS[(number + offset) % len(SKILLS)] for offset in range(SKILLS_PER_POSTING)]
 
 
 def fake_market_stats(

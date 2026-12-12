@@ -142,10 +142,15 @@ class BatchExtraction(BaseModel):
 
 
 class BatchInput(TypedDict):
-    """The Send payload for analyse_batch: one batch, not the full AgentState."""
+    """The Send payload for analyse_batch: one batch, not the full AgentState.
+
+    request travels with the batch because a node reached by Send sees only its payload,
+    and relevance is judged against the requested role.
+    """
 
     batch_id: int
     postings: list[Posting]
+    request: ParsedRequest
 
 
 class NameCount(BaseModel):

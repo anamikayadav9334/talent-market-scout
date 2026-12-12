@@ -8,7 +8,7 @@ created them, and every user action runs in a new loop. The rate limiter is shar
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.rate_limiters import InMemoryRateLimiter
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from pydantic import BaseModel
@@ -27,13 +27,27 @@ class MissingModelKeyError(RuntimeError):
     """Neither GOOGLE_API_KEY nor GROQ_API_KEY is set."""
 
 
+class EmptyAnswerError(ValueError):
+    """The model returned no structured answer (for example, it skipped the tool call)."""
+
+
+def require_answer(answer: BaseModel | None) -> BaseModel:
+    """Turn an empty structured answer into an error, so retry and fallback still apply."""
+    if answer is None:
+        raise EmptyAnswerError("The model returned no structured answer.")
+    return answer
+
+
 def get_structured(schema: type[BaseModel]) -> Runnable:
     """Return a runnable that answers with `schema`.
 
-    The primary model gets one retry for malformed output, then the fallback model is tried.
-    With only one key configured, that one model is used on its own.
+    The primary model gets one retry for malformed or empty output, then the fallback model
+    is tried. With only one key configured, that one model is used on its own.
     """
-    structured = [model.with_structured_output(schema) for model in chat_models()]
+    structured = [
+        model.with_structured_output(schema) | RunnableLambda(require_answer)
+        for model in chat_models()
+    ]
     primary = structured[0].with_retry(stop_after_attempt=config.LLM_STRUCTURED_ATTEMPTS)
     if len(structured) == 1:
         return primary

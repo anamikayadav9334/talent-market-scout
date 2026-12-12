@@ -4,7 +4,7 @@ Models are only constructed here, never called, so fake keys are enough.
 """
 
 import pytest
-from langchain_core.runnables import RunnableWithFallbacks
+from langchain_core.runnables import RunnableLambda, RunnableWithFallbacks
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 
@@ -47,3 +47,37 @@ def test_no_keys_give_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> None:
     use_keys(monkeypatch)
     with pytest.raises(llm.MissingModelKeyError, match="No model key"):
         llm.get_structured(QA)
+
+
+class StubModel:
+    """A model whose structured output is always `answer` (None = it made no tool call)."""
+
+    def __init__(self, answer: QA | None) -> None:
+        self.answer = answer
+        self.calls = 0
+
+    def with_structured_output(self, schema: type) -> RunnableLambda:
+        def respond(_messages: object) -> QA | None:
+            self.calls += 1
+            return self.answer
+
+        return RunnableLambda(respond)
+
+
+async def test_an_empty_structured_answer_is_retried_then_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer = QA(question="Which city?", answer="Austin")
+    primary, fallback = StubModel(None), StubModel(answer)
+    monkeypatch.setattr(llm, "chat_models", lambda: [primary, fallback])
+
+    assert await llm.get_structured(QA).ainvoke("hi") == answer
+    assert primary.calls == config.LLM_STRUCTURED_ATTEMPTS
+
+
+async def test_an_empty_structured_answer_from_the_only_model_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(llm, "chat_models", lambda: [StubModel(None)])
+    with pytest.raises(llm.EmptyAnswerError):
+        await llm.get_structured(QA).ainvoke("hi")

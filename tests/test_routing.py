@@ -98,38 +98,44 @@ def test_route_after_fetch_agent(messages: list, expected: str) -> None:
 # --- route_after_clean -----------------------------------------------------------------------
 
 
+def clean_state(**fields: Any) -> AgentState:
+    """A state after clean: intake has run, so the request is set."""
+    return state_with(request=make_request(), **fields)
+
+
 def candidates(count: int) -> list:
     return [make_posting(number, days_old=number % 30) for number in range(count)]
 
 
 def test_route_after_clean_broadens_thin_evidence() -> None:
     few = candidates(config.MIN_CANDIDATES - 1)
-    assert route_after_clean(state_with(candidates=few, retry_count=0)) == "broaden"
-    assert route_after_clean(state_with(candidates=few, retry_count=1)) == "broaden"
+    assert route_after_clean(clean_state(candidates=few, retry_count=0)) == "broaden"
+    assert route_after_clean(clean_state(candidates=few, retry_count=1)) == "broaden"
 
 
 def test_route_after_clean_continues_with_thin_evidence_after_last_retry() -> None:
-    state = state_with(candidates=candidates(5), retry_count=config.MAX_BROADEN_RETRIES)
+    state = clean_state(candidates=candidates(5), retry_count=config.MAX_BROADEN_RETRIES)
     sends = route_after_clean(state)
     assert isinstance(sends, list)
     assert sum(len(send.arg["postings"]) for send in sends) == 5
 
 
 def test_route_after_clean_zero_candidates_after_last_retry_goes_to_aggregate() -> None:
-    state = state_with(candidates=[], retry_count=config.MAX_BROADEN_RETRIES)
+    state = clean_state(candidates=[], retry_count=config.MAX_BROADEN_RETRIES)
     assert route_after_clean(state) == "aggregate"
 
 
 def test_route_after_clean_fans_out_enough_candidates() -> None:
-    state = state_with(candidates=candidates(config.MIN_CANDIDATES), retry_count=0)
+    state = clean_state(candidates=candidates(config.MIN_CANDIDATES), retry_count=0)
     sends = route_after_clean(state)
     assert isinstance(sends, list)
     assert all(isinstance(send, Send) and send.node == "analyse_batch" for send in sends)
+    assert all(send.arg["request"].normalised_title == "Data Analyst" for send in sends)
 
 
 def test_route_after_clean_caps_and_batches_the_freshest() -> None:
     many = candidates(config.MAX_ANALYSE + 50)
-    sends = route_after_clean(state_with(candidates=many, retry_count=0))
+    sends = route_after_clean(clean_state(candidates=many, retry_count=0))
     assert isinstance(sends, list)
     batches = [send.arg for send in sends]
     assert len(batches) == config.MAX_ANALYSE // config.BATCH_SIZE
