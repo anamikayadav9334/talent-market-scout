@@ -91,7 +91,7 @@ next, which is the **decision trail** shown in the UI and the CLI.
 Python 3.12. Everything installs into a project virtual environment.
 
 ```bash
-git clone <this repo> talent-market-scout && cd talent-market-scout
+git clone https://github.com/anamikayadav9334/talent-market-scout.git && cd talent-market-scout
 uv venv --python 3.12            # or: python3.12 -m venv .venv
 source .venv/bin/activate
 uv pip install -r requirements.txt -e ".[dev]"   # or: pip install -r requirements.txt -e ".[dev]"
@@ -221,8 +221,9 @@ each scored 0, 1 or 2 (at or above the first cut-off scores 1, the second scores
   needs (200 by default), which in a busy market span a few days. Adzuna also reports how many
   ads match over the whole date range, and the weekly rate scales each search's count by the
   share of its own downloads that were unique and relevant (a broad "Engineer" search matches
-  mostly other kinds of engineer). That assumes older ads look like the newest ones. Skills, salaries and employers still come from the downloaded postings, and the brief
-  says when the rate is an estimate.
+  mostly other kinds of engineer). That assumes older ads look like the newest ones. Skills,
+  salaries and employers still come from the downloaded postings, and the brief says when the
+  rate is an estimate.
 - **Salary period** detection is heuristic for ambiguous values (for example, a bare 45 could be
   hourly). Adzuna's own salary estimates are always left out.
 - **The outlook is demand-side only.** Postings show how much employers are hiring, not how
@@ -285,8 +286,9 @@ The suite covers every router, the interrupt and resume path, the tool returning
 the salary, skills and stats maths, failure paths (Adzuna 401 and 429, no tool calls, malformed
 model output, both models down, zero postings, unsupported country), the brief's number
 checks, and the web app itself through Streamlit's `AppTest` (both samples, both pauses, the
-run limit, remembered currency, the evidence filter and the error card). No test calls a
-real API unless it is marked `live`.
+run limit, remembered currency, the evidence filter, the error card, the empty request, the
+unsupported-country brief, and **New brief** returning to the request card with its typing and
+choices kept). No test calls a real API unless it is marked `live`.
 
 ---
 
