@@ -1,18 +1,21 @@
 """The search_jobs tool the model calls to fetch real postings (section 6).
 
-The arguments are final: they give the model real choices (precise title-only search or a
-broad one, excluding wrong job families), which is what "the model decides how to use the
-tools" means. The body is a stub until build step 4 connects it to adzuna.py.
+The arguments give the model real choices (a precise title-only search or a broad one,
+excluding wrong job families, a radius), which is what "the model decides how to use the
+tools" means. Postings go straight into state through a Command; the model only ever sees a
+one-line summary, so bulk data never enters the conversation (P3).
 """
 
 from typing import Annotated
 
 from langchain_core.messages import ToolMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import InjectedToolCallId, tool
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from scout import stub_data
+from scout import adzuna
+from scout.adzuna import SearchParams
 
 
 class SearchJobsArgs(BaseModel):
@@ -46,6 +49,7 @@ async def search_jobs(
     max_days_old: int,
     max_results: int,
     tool_call_id: str,
+    config: RunnableConfig,
     distance_km: int | None = None,
     title_only: bool = False,
     exclude: str | None = None,
@@ -55,9 +59,32 @@ async def search_jobs(
     Postings go straight into the graph state, not into the conversation; the model only
     sees a one-line summary.
     """
-    postings = stub_data.fake_postings(title, where, country, max_results)
-    area = where or country.upper()
-    summary = f"{len(postings)} postings for '{title}' in {area} (stub data)"
+    params = SearchParams(
+        title=title,
+        where=where,
+        country=country,
+        max_days_old=max_days_old,
+        max_results=max_results,
+        distance_km=distance_km,
+        title_only=title_only,
+        exclude=exclude,
+    )
+    offline = config.get("configurable", {}).get("offline", False)
+    try:
+        postings = await adzuna.fetch_postings(params, offline=offline)
+    except Exception as error:  # degrade, never crash (P5): the run continues with what it has
+        message = f"search for '{title}' failed: {error}"
+        return Command(
+            update={
+                "messages": [ToolMessage(message, tool_call_id=tool_call_id, status="error")],
+                "errors": [f"search_jobs: {message}"],
+            }
+        )
+    scope = "titles only" if title_only else "titles and descriptions"
+    summary = (
+        f"{len(postings)} postings for '{title}' ({scope}) in {where or country.upper()}, "
+        f"last {max_days_old} days"
+    )
     return Command(
         update={
             "raw_postings": postings,

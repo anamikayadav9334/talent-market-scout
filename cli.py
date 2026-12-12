@@ -1,6 +1,10 @@
 """Command-line runner: start a request, answer any pause on stdin, print the brief.
 
-Usage: python cli.py "Data Analyst, Bangalore" [--approve-plan] [--verbose]
+Usage: python cli.py "Data Analyst, Bangalore" [--offline] [--user NAME] [--approve-plan]
+       [--verbose]
+
+--offline replays the saved Adzuna responses in tests/fixtures, so no Adzuna key is needed
+(the models still need a key). --user picks whose saved preferences are read and written.
 
 Each user action is one asyncio.run(...), the same way the Streamlit app calls the graph,
 and every resume uses the same thread_id so the run continues where it paused.
@@ -36,10 +40,11 @@ def main(argv: list[str] | None = None) -> int:
         "configurable": {
             "thread_id": str(uuid.uuid4()),
             "require_plan_approval": args.approve_plan,
+            "offline": args.offline,
         },
         "max_concurrency": config.ANALYSE_MAX_CONCURRENCY,
     }
-    graph_input: Any = initial_state(args.request, config.DEFAULT_USER_ID)
+    graph_input: Any = initial_state(args.request, args.user)
     try:
         while True:
             result = asyncio.run(graph.ainvoke(graph_input, run_config, version="v2"))
@@ -60,6 +65,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("request", help='Role and location, e.g. "Data Analyst, Bangalore"')
     parser.add_argument(
         "--approve-plan", action="store_true", help="pause to approve or edit the search plan"
+    )
+    parser.add_argument(
+        "--offline", action="store_true", help="use the saved Adzuna fixtures, not the live API"
+    )
+    parser.add_argument(
+        "--user", default=config.DEFAULT_USER_ID, help="whose saved preferences to use"
     )
     parser.add_argument("--verbose", action="store_true", help="show progress logs")
     return parser.parse_args(argv)

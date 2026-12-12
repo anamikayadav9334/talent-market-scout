@@ -1,156 +1,29 @@
-"""Fake but realistic data so the skeleton graph runs end to end with no keys (build step 3).
+"""Fake analysis results for the stub analyse_batch and aggregate nodes (build step 3).
 
 Only stub nodes use this module, and it is deleted when the real nodes replace them in build
-steps 4-7. Company names are fictional. Tests change POSTINGS_PER_SEARCH to simulate thin
-or empty markets.
+step 6.
 """
 
 import statistics
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from scout import config
 from scout.schemas import (
-    QA,
-    Ambiguity,
     DemandStats,
     MarketStats,
     NameCount,
-    ParsedRequest,
     Posting,
     PostingExtraction,
     SalaryStats,
     SkillShare,
 )
 
-POSTINGS_PER_SEARCH = 45  # per title variant per round
-SHARED_IDS_PER_SEARCH = 10  # every title's first postings share ids, so clean has duplicates
-NO_SALARY_EVERY = 4  # every 4th posting hides its salary
 NOT_RELEVANT_EVERY = 10  # every 10th posting is judged not relevant
-DAYS_SPREAD = 30  # postings are spread over the last 30 days
 SKILLS_PER_POSTING = 4
 
-COMPANIES = ["Northwind Analytics", "Contoso", "Fabrikam", "Globex", "Initech", "Umbrella Labs"]
 SKILLS = ["SQL", "Python", "Excel", "Power BI", "Tableau", "Statistics", "AWS", "Git"]
 SENIORITY_CYCLE = ["junior", "mid", "mid", "senior", "lead"]
-SALARY_RANGES = {"in": (600_000, 1_800_000), "us": (70_000, 160_000)}
-DEFAULT_SALARY_RANGE = (40_000, 90_000)
-SALARY_STEP = 0.07  # fraction of the range between neighbouring postings
-SALARY_MAX_RATIO = 1.2  # salary_max is 20% above salary_min
-
-GENERIC_ROLES = {"engineer", "developer", "analyst", "manager", "designer"}
-# place -> (where, scope, country, aliases). "ng" is deliberately unsupported by Adzuna.
-KNOWN_PLACES: dict[str, tuple[str, str, str, list[str]]] = {
-    "bangalore": ("Bangalore", "city", "in", ["Bengaluru"]),
-    "bengaluru": ("Bangalore", "city", "in", ["Bengaluru"]),
-    "austin": ("Austin", "city", "us", []),
-    "dallas": ("Dallas", "city", "us", []),
-    "houston": ("Houston", "city", "us", []),
-    "texas": ("Texas", "region", "us", []),
-    "london": ("London", "city", "gb", []),
-    "india": ("", "country", "in", []),
-    "lagos": ("Lagos", "city", "ng", []),
-}
-REGION_OR_CITY = {"texas", "washington"}
-
-ROLE_QUESTION = "Which kind of {role} do you mean, for example software, data or civil?"
-REGION_QUESTION = "Do you mean the whole of {place}, or a city such as Austin or Dallas?"
-COUNTRY_QUESTION = "Adzuna has no data for that country. Which supported country should I use?"
-PLACE_QUESTION = "I don't know '{place}'. Which city or country should I search?"
-
-
-def parse_request(
-    raw_request: str, clarifications: list[QA]
-) -> tuple[ParsedRequest, list[Ambiguity]]:
-    """Read "Role, Location" plus any answers, and list what is still ambiguous."""
-    role, _, place = (part.strip() for part in raw_request.partition(","))
-    answers = {qa.question: qa.answer.strip() for qa in clarifications if qa.answer.strip()}
-    ambiguities = []
-
-    role_question = ROLE_QUESTION.format(role=role.lower())
-    if role.lower() in GENERIC_ROLES:
-        answer = answers.get(role_question)
-        if answer is None:
-            ambiguities.append(Ambiguity(topic="role", question=role_question))
-        elif role.lower() in answer.lower():
-            role = answer.title()
-        else:
-            role = f"{answer.title()} {role}"
-
-    place, place_ambiguity = _resolve_place(place, answers)
-    if place_ambiguity:
-        ambiguities.append(place_ambiguity)
-    return _parsed(role, place, is_clear=not ambiguities), ambiguities
-
-
-def _resolve_place(place: str, answers: dict[str, str]) -> tuple[str, Ambiguity | None]:
-    """Apply a location answer if there is one; otherwise say what is unclear."""
-    for question in _place_questions(place):
-        answer = answers.get(question)
-        if answer is not None:
-            return (answer if answer.lower() in KNOWN_PLACES else place), None
-    key = place.lower()
-    if key in REGION_OR_CITY:
-        question = REGION_QUESTION.format(place=place)
-    elif key not in KNOWN_PLACES:
-        question = PLACE_QUESTION.format(place=place)
-    elif KNOWN_PLACES[key][2] not in config.SUPPORTED_COUNTRIES:
-        question = COUNTRY_QUESTION
-    else:
-        return place, None
-    return place, Ambiguity(topic="location", question=question)
-
-
-def _place_questions(place: str) -> list[str]:
-    return [
-        REGION_QUESTION.format(place=place),
-        PLACE_QUESTION.format(place=place),
-        COUNTRY_QUESTION,
-    ]
-
-
-def _parsed(role: str, place: str, is_clear: bool) -> ParsedRequest:
-    where, scope, country, aliases = KNOWN_PLACES.get(place.lower(), (place, "city", "us", []))
-    currency = config.SUPPORTED_COUNTRIES.get(country, ("", "USD"))[1]
-    return ParsedRequest(
-        role=role,
-        normalised_title=role.title(),
-        location_raw=place,
-        where=where,
-        where_aliases=aliases,
-        location_scope=scope,
-        country_code=country,
-        country_supported=country in config.SUPPORTED_COUNTRIES,
-        currency=currency,
-        is_clear=is_clear,
-    )
-
-
-def fake_postings(title: str, where: str, country: str, max_results: int) -> list[Posting]:
-    """Postings for one search, newest first, with a few salaries hidden."""
-    now = datetime.now(UTC)
-    low, high = SALARY_RANGES.get(country, DEFAULT_SALARY_RANGE)
-    postings = []
-    for number in range(min(POSTINGS_PER_SEARCH, max_results)):
-        shared = number < SHARED_IDS_PER_SEARCH
-        posting_id = f"stub-{where}-{number}" if shared else f"stub-{title}-{where}-{number}"
-        salary = low + (high - low) * ((number * SALARY_STEP) % 1)
-        has_salary = number % NO_SALARY_EVERY != 0
-        postings.append(
-            Posting(
-                id=posting_id.lower().replace(" ", "-"),
-                title=title,
-                company=COMPANIES[number % len(COMPANIES)],
-                location=where or country.upper(),
-                created=now - timedelta(days=number % DAYS_SPREAD),
-                salary_min=salary if has_salary else None,
-                salary_max=salary * SALARY_MAX_RATIO if has_salary else None,
-                snippet=f"{title} role working with {', '.join(_skills_for(number))}.",
-                url=f"https://example.com/stub-jobs/{posting_id}",
-                source_query=title,
-            )
-        )
-    return postings
 
 
 def fake_extraction(posting: Posting, position: int) -> PostingExtraction:

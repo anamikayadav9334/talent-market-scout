@@ -213,11 +213,29 @@ class AdzunaClient:
         return response.json()
 
 
-async def search_postings(params: SearchParams) -> list[Posting]:
-    """Run one search with a fresh client and return slim postings, newest first."""
+async def fetch_postings(params: SearchParams, offline: bool = False) -> list[Posting]:
+    """Run one search with a fresh client and return slim postings, newest first.
+
+    Offline (cli.py --offline, section 25 #10) replays the saved fixtures instead.
+    """
+    if offline:
+        return offline_postings(params)
     async with AdzunaClient() as client:
         pages = await client.fetch_pages(params)
     return postings_from_pages(pages, params.title)[: params.max_results]
+
+
+def offline_postings(params: SearchParams) -> list[Posting]:
+    """Postings from the saved fixtures for the same country, ignoring the other filters.
+
+    Only the sample searches were saved, so other countries return nothing offline.
+    """
+    postings: list[Posting] = []
+    for path in sorted(config.FIXTURE_DIR.glob("*.json")):
+        fixture = json.loads(path.read_text())
+        if fixture["params"]["country"] == params.country:
+            postings += postings_from_pages(fixture["pages"], params.title)
+    return postings[: params.max_results]
 
 
 def postings_from_pages(pages: list[dict[str, Any]], source_query: str) -> list[Posting]:

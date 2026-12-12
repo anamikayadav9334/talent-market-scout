@@ -1,8 +1,10 @@
 """Test data builders: realistic postings and parsed requests."""
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from scout.adzuna import SearchParams
 from scout.schemas import ParsedRequest, Posting
 
 TEST_NOW = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
@@ -40,3 +42,12 @@ def make_request(**overrides: Any) -> ParsedRequest:
     }
     fields.update(overrides)
     return ParsedRequest(**fields)
+
+
+def fake_fetch(per_search: int) -> Callable[..., Awaitable[list[Posting]]]:
+    """A stand-in for adzuna.fetch_postings that returns the same few postings every time."""
+
+    async def fetch(params: SearchParams, offline: bool = False) -> list[Posting]:
+        return [make_posting(number, title=params.title) for number in range(per_search)]
+
+    return fetch

@@ -1,4 +1,4 @@
-"""End-to-end runs of the compiled graph on stub data: pauses, resumes, loops and dead ends."""
+"""End-to-end runs of the compiled graph on saved fixtures: pauses, resumes, loops, dead ends."""
 
 import uuid
 from typing import Any
@@ -7,10 +7,11 @@ import pytest
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
-from scout import config, stub_data
+from scout import adzuna, config
 from scout.graph import build_graph, make_persistence
 from scout.nodes.load_prefs import PREFS_KEY, prefs_namespace
 from scout.state import initial_state
+from tests.factories import fake_fetch
 from tests.fakes import FakeLLM
 
 
@@ -25,7 +26,8 @@ def graph() -> CompiledStateGraph:
 
 
 def new_thread(**configurable: Any) -> dict[str, Any]:
-    return {"configurable": {"thread_id": str(uuid.uuid4()), **configurable}}
+    """A fresh thread that reads the saved Adzuna fixtures instead of the live API."""
+    return {"configurable": {"thread_id": str(uuid.uuid4()), "offline": True, **configurable}}
 
 
 async def run(
@@ -114,7 +116,7 @@ async def test_unsupported_country_ends_with_an_explanation(graph: CompiledState
 async def test_zero_candidates_reaches_end(
     graph: CompiledStateGraph, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(stub_data, "POSTINGS_PER_SEARCH", 0)
+    monkeypatch.setattr(adzuna, "fetch_postings", fake_fetch(0))
     thread = new_thread()
     nodes, _ = await run(graph, initial_state("Data Analyst, Bangalore", "demo"), thread)
 
@@ -129,7 +131,7 @@ async def test_zero_candidates_reaches_end(
 async def test_broaden_loop_stops_after_two_retries(
     graph: CompiledStateGraph, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(stub_data, "POSTINGS_PER_SEARCH", 2)
+    monkeypatch.setattr(adzuna, "fetch_postings", fake_fetch(2))
     thread = new_thread()
     nodes, _ = await run(graph, initial_state("Data Analyst, Bangalore", "demo"), thread)
 

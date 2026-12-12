@@ -1,0 +1,138 @@
+"""Fetching: the search_jobs tool's Command, the model's tool calls, and the direct fallback."""
+
+import pytest
+from langchain_core.messages import AIMessage, ToolMessage
+from langgraph.types import Command
+
+from scout import adzuna, config
+from scout.adzuna import AdzunaError, SearchParams, offline_postings
+from scout.nodes.direct_fetch import direct_fetch, planned_searches
+from scout.nodes.fetch_agent import fetch_agent, guard_tool_calls
+from scout.schemas import SearchPlan
+from scout.state import AgentState, initial_state
+from scout.tools import search_jobs
+from tests.factories import fake_fetch, make_posting, make_request
+from tests.fakes import FakeLLM
+
+PLAN = SearchPlan(title_variants=["Data Analyst", "BI Analyst"], where="Bangalore")
+SEARCH_ARGS = {
+    "title": "Data Analyst",
+    "where": "Bangalore",
+    "country": "in",
+    "max_days_old": 30,
+    "max_results": 50,
+    "title_only": True,
+}
+
+
+def tool_call(**args: object) -> dict:
+    return {"type": "tool_call", "id": "call-1", "name": "search_jobs", "args": args}
+
+
+def planned_state(**fields: object) -> AgentState:
+    state = initial_state("Data Analyst, Bangalore", "demo")
+    state.update(request=make_request(), plan=PLAN, **fields)  # type: ignore[typeddict-item]
+    return state
+
+
+async def test_tool_command_puts_postings_in_raw_postings() -> None:
+    result = await search_jobs.ainvoke(
+        tool_call(**SEARCH_ARGS), config={"configurable": {"offline": True}}
+    )
+    assert isinstance(result, Command)
+    postings = result.update["raw_postings"]
+    assert len(postings) == SEARCH_ARGS["max_results"]
+    assert all(posting.source_query == "Data Analyst" for posting in postings)
+    (message,) = result.update["messages"]
+    assert isinstance(message, ToolMessage)
+    assert "\n" not in message.content, "the model only sees a one-line summary"
+    assert "50 postings for 'Data Analyst' (titles only)" in message.content
+
+
+async def test_failed_search_becomes_an_error_message_not_a_crash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def refuse(params: SearchParams, offline: bool = False) -> list:
+        raise AdzunaError("Adzuna rejected the API keys (HTTP 401).")
+
+    monkeypatch.setattr(adzuna, "fetch_postings", refuse)
+    result = await search_jobs.ainvoke(tool_call(**SEARCH_ARGS), config={})
+    assert "raw_postings" not in result.update
+    assert result.update["messages"][0].status == "error"
+    assert "HTTP 401" in result.update["errors"][0]
+
+
+def test_guard_pins_country_caps_results_and_drops_unknown_tools() -> None:
+    model_reply = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "search_jobs", "id": "a", "args": {**SEARCH_ARGS, "country": "us",
+                                                         "max_results": 5000}},
+            {"name": "delete_everything", "id": "b", "args": {}},
+        ],
+    )  # fmt: skip
+    guarded = guard_tool_calls(model_reply, make_request(), PLAN)
+    assert [call["id"] for call in guarded.tool_calls] == ["a"]
+    assert guarded.tool_calls[0]["args"]["country"] == "in"
+    assert guarded.tool_calls[0]["args"]["max_results"] == PLAN.target_count
+
+
+async def test_fetch_agent_passes_the_models_calls_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    FakeLLM().install(monkeypatch)
+    update = await fetch_agent(planned_state())
+    (message,) = update["messages"]
+    assert [call["args"]["title"] for call in message.tool_calls] == PLAN.title_variants
+    assert update["run_notes"][0].endswith("-> tools")
+
+
+async def test_no_tool_calls_routes_to_direct_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeLLM().install(monkeypatch)
+    fake.tool_responder = lambda _messages: AIMessage(content="I would rather not search.")
+    update = await fetch_agent(planned_state())
+    assert update["messages"][0].tool_calls == []
+    assert update["run_notes"][0].endswith("-> direct_fetch")
+
+
+async def test_model_failure_also_routes_to_direct_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeLLM().install(monkeypatch)
+    fake.fail_everything()
+    update = await fetch_agent(planned_state())
+    assert update["run_notes"][0].endswith("-> direct_fetch")
+    assert "models were unavailable" in update["errors"][0]
+
+
+async def test_earlier_rounds_are_summarised_on_a_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeLLM().install(monkeypatch)
+    seen: list[str] = []
+    fake.tool_responder = lambda messages: seen.append(messages[-1].content) or AIMessage("")
+    found = [make_posting(number) for number in range(3)]
+    await fetch_agent(planned_state(retry_count=1, raw_postings=found, candidates=found))
+    assert "'Data Analyst': 3" in seen[0]
+    assert f"at least {config.MIN_CANDIDATES}" in seen[0]
+
+
+async def test_direct_fetch_keeps_successful_searches(monkeypatch: pytest.MonkeyPatch) -> None:
+    working = fake_fetch(4)
+
+    async def half_broken(params: SearchParams, offline: bool = False) -> list:
+        if params.title == "BI Analyst":
+            raise AdzunaError("Adzuna could not run this search (HTTP 400).")
+        return await working(params)
+
+    monkeypatch.setattr(adzuna, "fetch_postings", half_broken)
+    update = await direct_fetch(planned_state(), {"configurable": {}})
+    assert len(update["raw_postings"]) == 4
+    assert "BI Analyst" in update["errors"][0]
+
+
+def test_planned_searches_share_the_target() -> None:
+    searches = planned_searches(PLAN, make_request())
+    assert [search.max_results for search in searches] == [PLAN.target_count // 2] * 2
+    assert all(search.country == "in" for search in searches)
+
+
+def test_offline_replays_fixtures_for_the_same_country_only() -> None:
+    params = SearchParams(title="Data Analyst", where="", country="in", max_days_old=30,
+                          max_results=1000)  # fmt: skip
+    assert len(offline_postings(params)) > 0
+    assert offline_postings(SearchParams(**{**params.__dict__, "country": "nz"})) == []
