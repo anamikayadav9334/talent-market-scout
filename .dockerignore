@@ -7,3 +7,8 @@
 __pycache__/
 .streamlit/secrets.toml
 *.pdf
+.DS_Store
+.claude/
+output/
+# Top-level documents are not needed to run the app.
+*.md
