@@ -21,7 +21,7 @@ async def clarify(state: AgentState) -> dict:
         for question, answer in zip(questions, answers, strict=False)
     ]
     rounds = state["clarify_rounds"] + 1
-    note = f"clarify: round {rounds}, asked {len(pairs)} question(s)"
+    note = f"clarify: round {rounds}, asked {len(pairs)} question(s) -> intake"
     return {
         "clarifications": state["clarifications"] + pairs,
         "clarify_rounds": rounds,

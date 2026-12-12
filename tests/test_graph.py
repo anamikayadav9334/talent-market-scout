@@ -131,6 +131,10 @@ async def test_invalid_plan_edit_returns_to_approval(graph: CompiledStateGraph) 
     assert nodes[:2] == ["approve_plan", "fetch_agent"]
     state = await final_state(graph, thread)
     assert state["plan"].title_variants == ["Data Analyst", "BI Analyst"]
+    approvals = [note for note in state["run_notes"] if note.startswith("approve_plan")]
+    assert approvals[0].startswith("approve_plan: edit rejected (title_variants:")
+    assert approvals[0].endswith("-> approve_plan")
+    assert approvals[1] == "approve_plan: plan edited -> fetch_agent"
 
 
 async def test_load_prefs_reads_the_store() -> None:

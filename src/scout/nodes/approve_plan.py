@@ -9,6 +9,7 @@ Nothing before interrupt() has side effects.
 from langgraph.types import interrupt
 from pydantic import ValidationError
 
+from scout.routing import route_after_approval
 from scout.schemas import SearchPlan
 from scout.state import AgentState
 
@@ -20,13 +21,19 @@ async def approve_plan(state: AgentState) -> dict:
     decision = interrupt({"plan": current.model_dump(), "error": state["plan_error"]})
     changes = decision.get("plan") if isinstance(decision, dict) else None
     if not changes:
-        return {"plan_error": None, "run_notes": ["approve_plan: plan approved as proposed"]}
+        return with_note({"plan_error": None}, "plan approved as proposed", state)
     try:
         edited = SearchPlan.model_validate({**current.model_dump(), **changes})
     except ValidationError as error:
         message = plain_validation_message(error)
-        return {"plan_error": message, "run_notes": [f"approve_plan: edit rejected ({message})"]}
-    return {"plan": edited, "plan_error": None, "run_notes": ["approve_plan: plan edited"]}
+        return with_note({"plan_error": message}, f"edit rejected ({message})", state)
+    return with_note({"plan": edited, "plan_error": None}, "plan edited", state)
+
+
+def with_note(update: dict, what: str, state: AgentState) -> dict:
+    """Add the run note, naming where the router sends the run next."""
+    next_step = route_after_approval({**state, **update})
+    return {**update, "run_notes": [f"approve_plan: {what} -> {next_step}"]}
 
 
 def plain_validation_message(error: ValidationError) -> str:
