@@ -36,10 +36,11 @@ def show_brief(result: FinishedRun, path: list[str]) -> None:
         st.markdown(outlook_html(brief), unsafe_allow_html=True)
         kpi_grid(stats)
         skills_and_employers(stats)
-    else:  # the unservable path: no figures, only the explanation
+    else:  # the unservable path: no search ran, so no figures and no advice, only the reason
         st.markdown(f'<p class="scout-summary">{escape(brief.summary)}</p>', unsafe_allow_html=True)
     insights(brief.insights)
-    st.markdown(recommendations_html(brief, stats), unsafe_allow_html=True, anchors=False)
+    if stats is not None:
+        st.markdown(recommendations_html(brief, stats), unsafe_allow_html=True, anchors=False)
     run_notes_panel(brief)
     decision_trail(path, result.trail)
     if result.relevance:
@@ -256,7 +257,7 @@ def insight_html(insight: Insight) -> str:
     )
 
 
-def recommendations_html(brief: MarketBrief, stats: MarketStats | None) -> str:
+def recommendations_html(brief: MarketBrief, stats: MarketStats) -> str:
     """Job title, salary band and the skills to lead with, each with where it comes from."""
     advice = brief.recommendations
     band = advice.salary_band
@@ -283,9 +284,9 @@ def recommendations_html(brief: MarketBrief, stats: MarketStats | None) -> str:
     )
 
 
-def title_note(job_title: str, stats: MarketStats | None) -> str:
+def title_note(job_title: str, stats: MarketStats) -> str:
     """'most common title · 61 postings' when the recommended title is the most common one."""
-    if stats is None or not stats.top_titles:
+    if not stats.top_titles:
         return ""
     top = stats.top_titles[0]
     if top.name.casefold() != job_title.casefold():

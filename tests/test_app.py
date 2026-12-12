@@ -151,6 +151,22 @@ def test_empty_request_asks_for_one_and_spends_no_run(fake_services: FakeLLM) ->
     assert any("Type a role and a place first" in str(block.value) for block in app.markdown)
 
 
+def test_unsupported_country_ends_with_a_brief_without_numbers(fake_services: FakeLLM) -> None:
+    app = start(open_app(), "Data Analyst, Lagos")
+    for round_number in (1, 2):
+        assert app.session_state["phase"] == "paused"
+        assert f"Round {round_number} of 2" in html_text(app)
+        next(button for button in app.button if button.label == "Continue").click().run()
+        assert not app.exception
+
+    assert app.session_state["phase"] == "done"
+    assert not app.metric, "no postings were searched, so there are no key numbers"
+    page = html_text(app)
+    assert "no postings for Lagos" in page
+    assert "Recommendations" not in page, "nothing was searched, so there is nothing to advise"
+    assert app.button(key="new_brief")
+
+
 def test_plan_card_approves_and_edits(
     fake_services: FakeLLM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
