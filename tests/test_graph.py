@@ -11,6 +11,12 @@ from scout import config, stub_data
 from scout.graph import build_graph, make_persistence
 from scout.nodes.load_prefs import PREFS_KEY, prefs_namespace
 from scout.state import initial_state
+from tests.fakes import FakeLLM
+
+
+@pytest.fixture(autouse=True)
+def fake_llm(monkeypatch: pytest.MonkeyPatch) -> FakeLLM:
+    return FakeLLM().install(monkeypatch)
 
 
 @pytest.fixture

@@ -209,6 +209,26 @@ class MarketStats(BaseModel):
     outlook_signals: dict[str, int] = Field(description="Signal name -> score from 0 to 2.")
 
 
+# --- What the LLM writes for the brief -----------------------------------------------------
+
+
+class InsightSentence(BaseModel):
+    """The LLM's wording for one insight draft."""
+
+    metric_key: str
+    text: str = Field(description="One sentence. Copy numbers exactly as given.")
+
+
+class BriefProse(BaseModel):
+    """Structured output of the write_brief LLM call: words only, no new numbers."""
+
+    summary: str = Field(description="2-3 sentences for a hiring manager.")
+    insight_sentences: list[InsightSentence]
+    outlook_reason: str = Field(description="One line explaining the given outlook label.")
+    lead_skills: list[str] = Field(description="Chosen only from the top skills given.")
+    job_title: str = Field(description="Chosen only from the top titles given.")
+
+
 # --- The brief (section 7) -----------------------------------------------------------------
 
 

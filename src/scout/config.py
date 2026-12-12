@@ -7,6 +7,7 @@ only slower.
 
 import os
 from pathlib import Path
+from typing import NamedTuple
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -45,6 +46,8 @@ DATABASE_URL = get_secret("DATABASE_URL")
 # --- Users and input (section 25 #7, #8) -------------------------------------------------
 DEFAULT_USER_ID = "demo"  # used when nobody gives a name, so preferences still work in a demo
 MAX_REQUEST_CHARS = 200  # longer requests are cut off, which limits abuse of a public link
+OUTPUT_DIR = PROJECT_ROOT / "output"  # brief.json, brief.md and questions.md for each run
+FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures"  # saved Adzuna responses used by --offline
 
 # --- Human in the loop --------------------------------------------------------------------
 MAX_CLARIFY_ROUNDS = 2  # hard cap so a vague user can never loop the graph forever
@@ -63,6 +66,11 @@ MIN_CANDIDATES = 30  # fewer candidates than this means the evidence is thin, so
 MAX_BROADEN_RETRIES = 2  # hard cap on broaden rounds (invariant 4)
 BROADEN_MAX_DAYS_OLD = {1: 60, 2: 90}  # date range per retry
 BROADEN_DISTANCE_KM = 50  # wider radius used from retry 1
+# Words dropped from titles on retry 1, so "Senior Data Analyst" also finds "Data Analyst".
+SENIORITY_WORDS = (
+    "senior", "sr", "junior", "jr", "lead", "principal", "staff", "head", "chief",
+    "intern", "graduate", "entry level", "mid level", "associate",
+)  # fmt: skip
 
 # --- Cleaning (section 6 clean) -----------------------------------------------------------
 TITLE_MATCH_MIN_SCORE = 60  # lenient rapidfuzz token_set_ratio; the LLM makes the final call
@@ -82,6 +90,9 @@ TOP_TITLES = 5
 EVIDENCE_IDS_PER_INSIGHT = 5  # example posting ids shown under each insight (section 25 #4)
 RECENT_DAYS_SHORT = 7  # "% posted in the last 7 days"
 RECENT_DAYS_LONG = 30  # "% posted in the last 30 days"
+MIN_RATE_SPAN_DAYS = 1  # postings per week is never computed over less than one day
+INSIGHT_SKILLS = 3  # the top skills that each get their own insight
+LEAD_SKILLS = 3  # skills recommended to lead the job ad with
 
 # --- Salary (section 8) -------------------------------------------------------------------
 SALARY_MIN_POSTINGS = 5  # below this the brief says "insufficient salary data"
@@ -89,6 +100,40 @@ HOURS_PER_YEAR = 2080  # 40 hours x 52 weeks
 WORKING_DAYS_PER_YEAR = 260  # 5 days x 52 weeks
 MONTHS_PER_YEAR = 12
 SALARY_IQR_MULTIPLIER = 1.5  # standard Tukey fence for outliers
+
+
+class SalaryScale(NamedTuple):
+    """Per-currency limits for reading a bare salary number (section 8, steps 4 and 7)."""
+
+    hourly_max: float  # a value below this is read as hourly pay
+    monthly_max: float  # below this (and not hourly) it is read as monthly pay
+    annual_min: float  # plausible yearly range; values outside it are left out
+    annual_max: float
+
+
+# VERIFY: rough limits for each currency; tune them as real postings come in.
+SALARY_SCALES: dict[str, SalaryScale] = {
+    "USD": SalaryScale(200, 20_000, 15_000, 1_000_000),
+    "GBP": SalaryScale(150, 15_000, 12_000, 750_000),
+    "EUR": SalaryScale(150, 15_000, 12_000, 750_000),
+    "CHF": SalaryScale(200, 25_000, 30_000, 1_000_000),
+    "AUD": SalaryScale(250, 25_000, 25_000, 1_000_000),
+    "CAD": SalaryScale(250, 25_000, 20_000, 1_000_000),
+    "NZD": SalaryScale(250, 25_000, 25_000, 1_000_000),
+    "SGD": SalaryScale(250, 25_000, 20_000, 1_000_000),
+    "INR": SalaryScale(2_000, 150_000, 100_000, 50_000_000),
+    "BRL": SalaryScale(500, 50_000, 15_000, 3_000_000),
+    "MXN": SalaryScale(1_500, 150_000, 60_000, 10_000_000),
+    "ZAR": SalaryScale(1_500, 150_000, 60_000, 10_000_000),
+    "PLN": SalaryScale(500, 50_000, 30_000, 3_000_000),
+}
+
+# Static exchange rates, used only when the user asks for another currency; the brief says so.
+# VERIFY: approximate rates, units of each currency per US dollar.
+FX_UNITS_PER_USD: dict[str, float] = {
+    "USD": 1.0, "EUR": 0.87, "GBP": 0.75, "CHF": 0.80, "AUD": 1.52, "CAD": 1.38,
+    "NZD": 1.70, "SGD": 1.30, "INR": 88.0, "BRL": 5.40, "MXN": 18.5, "ZAR": 18.0, "PLN": 3.70,
+}  # fmt: skip
 
 # --- Confidence (section 9) ---------------------------------------------------------------
 DEMAND_HIGH_MIN_RELEVANT = 50
@@ -104,12 +149,24 @@ EMPLOYERS_HIGH_MIN_RELEVANT = 50
 EMPLOYERS_MEDIUM_MIN_RELEVANT = 15
 COVERAGE_CAP = 0.8  # if less than 80% of postings were analysed, no insight is above Medium
 
+# --- Hiring outlook (section 10) ----------------------------------------------------------
+# Each signal scores 0, 1 or 2 against two cut-offs (at or above the first: 1, the second: 2).
+OUTLOOK_VOLUME_PER_WEEK = (10, 30)  # relevant postings per week
+OUTLOOK_EMPLOYERS = (10, 30)  # distinct employers hiring
+OUTLOOK_SENIOR_SHARE = (0.25, 0.5)  # share of relevant postings at senior or lead level
+OUTLOOK_PAY_SPREAD = (0.3, 0.6)  # (P75 - P25) / median
+# Specialisation is scored the other way round: when even the most requested skill appears
+# in few postings, requirements are scattered and niche. Below 0.5 scores 1, below 0.3 scores 2.
+OUTLOOK_TOP_SKILL_SHARE = (0.5, 0.3)
+OUTLOOK_HIGH_PRESSURE = 3  # volume score + pay-spread score at or above this is high pressure
+
 # --- LLMs (sections 1 P8, 2, 21) ----------------------------------------------------------
 PRIMARY_MODEL = "gemini-3.5-flash-lite"  # VERIFY: a current Flash or Flash-Lite with free quota
 FALLBACK_MODEL = "llama-3.3-70b-versatile"  # VERIFY: a current Groq 70B-class model
-# Each provider's recommended temperature (P8). Google recommends keeping Gemini 3+ at its
-# default of 1.0; P8 sets Groq/Llama to 0. Reproducible numbers come from Python, not from this.
-PRIMARY_TEMPERATURE = 1.0
+# Each provider's recommended temperature (P8). None leaves Gemini at Google's own default:
+# Gemini 3.5 models use fixed sampling and ignore (and warn about) any temperature we send.
+# P8 sets Groq/Llama to 0. Reproducible numbers come from Python, not from temperature.
+PRIMARY_TEMPERATURE: float | None = None
 FALLBACK_TEMPERATURE = 0.0
 PRIMARY_THINKING_LEVEL = "minimal"  # lowest thinking level, for speed and cost
 # One limiter is shared by both models (section 22), so it runs at the primary's lower limit.
