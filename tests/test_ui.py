@@ -1,10 +1,16 @@
 """Pure logic behind the web app: request text, plan edits, the step tracker, stream updates."""
 
+import pytest
+
 from scout import config
+from scout.graph import build_graph, make_persistence
+from scout.render import count
 from scout.schemas import SearchCount, SearchPlan
-from tests.factories import make_request
+from scout.state import initial_state
+from tests.factories import make_request, new_thread
+from tests.fakes import FakeLLM
 from ui.inputs import LOCAL_CURRENCY, RequestChoices, compose_request, plan_changes
-from ui.run import as_updates
+from ui.run import as_updates, stream_run
 from ui.tracker import Tracker, batch_count, next_node, record, step_status, tracker_html
 
 
@@ -104,10 +110,34 @@ def test_tracker_counts_fetched_postings_and_batches() -> None:
 
 
 def test_tracker_shows_how_many_matches_adzuna_has_when_a_search_is_capped() -> None:
+    """LangGraph streams each tool call's update split by key, so a search's count arrives
+    after its postings, and the last search's count after the last postings."""
     tracker = Tracker()
-    counts = [SearchCount(title="Engineer", max_days_old=30, fetched=200, total=4048)]
-    record(tracker, "tools", [{"raw_postings": [object()] * 200, "search_counts": counts}])
-    assert tracker.details["Fetching"] == "200 of 4,048 matches fetched"
+    pieces = []
+    for total in (1283, 238, 234):
+        counts = [SearchCount(title="Engineer", max_days_old=30, fetched=67, total=total)]
+        pieces += [{"raw_postings": [object()] * 67}, {"search_counts": counts}, {"messages": []}]
+    record(tracker, "tools", pieces)
+    assert tracker.details["Fetching"] == "201 of 1,755 matches fetched"
+
+
+async def test_tracker_fetch_count_matches_the_run_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seen live: the tracker said 1,521 matches while the brief said 1,755."""
+    FakeLLM().install(monkeypatch)
+    graph = build_graph(*make_persistence())
+    thread = new_thread()
+    tracker = Tracker()
+    await stream_run(
+        graph,
+        initial_state("Data Analyst, Bangalore", "demo"),
+        thread,
+        lambda node, updates: record(tracker, node, updates),
+    )
+    state = (await graph.aget_state(thread)).values
+    fetched = len(state["raw_postings"])
+    matching = sum(counts.total for counts in state["search_counts"])
+    assert matching > fetched, "the saved Bangalore search has more matches than postings"
+    assert tracker.details["Fetching"] == f"{count(fetched)} of {count(matching)} matches fetched"
 
 
 def test_waiting_step_says_what_it_waits_for() -> None:

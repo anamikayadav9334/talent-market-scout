@@ -102,7 +102,8 @@ def step_detail(tracker: Tracker, node: str, update: dict[str, Any]) -> str | No
         return f"{len(plan.title_variants)} titles, last {plan.max_days_old} days"
     if node == "approve_plan":
         return "edit needs fixing" if update.get("plan_error") else "plan approved"
-    if "raw_postings" in update:
+    # A tool call's update streams split by key: its postings first, then its search count.
+    if "raw_postings" in update or "search_counts" in update:
         if tracker.matching > tracker.fetched:
             return f"{count(tracker.fetched)} of {count(tracker.matching)} matches fetched"
         return f"{count(tracker.fetched)} postings fetched"
