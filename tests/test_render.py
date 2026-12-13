@@ -126,3 +126,17 @@ def test_markdown_salary_line_with_and_without_a_band() -> None:
 )
 def test_short_numbers_fit_a_kpi_tile(value: float, expected: str) -> None:
     assert short_number(value) == expected
+
+
+def test_markdown_lead_skills_say_when_the_evidence_is_thin() -> None:
+    brief = finished_state()["brief"]
+    assert "- **Lead with:** none stood out\n" in brief_markdown(brief, {}, [])
+
+    brief.recommendations.lead_skills = ["SQL", "Power BI"]
+    brief.recommendations.lead_skills_confidence = "Low"
+    thin = brief_markdown(brief, {}, [])
+    assert "- **Skills to consider:** SQL, Power BI _(low confidence: too few postings" in thin
+    assert "Lead with" not in thin
+
+    brief.recommendations.lead_skills_confidence = "Medium"
+    assert "- **Lead with:** SQL, Power BI\n" in brief_markdown(brief, {}, [])

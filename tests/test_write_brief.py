@@ -232,3 +232,74 @@ async def test_a_capped_search_estimates_the_volume_from_adzunas_total(
         "by two searches counts twice), but only the newest 120 were downloaded."
     )
     assert "come from the downloaded postings only" in note
+
+
+def skill_rows(state: dict[str, Any], skills_by_posting: dict[int, list[str]]) -> list:
+    """Extractions where only the listed postings mention skills."""
+    return [
+        PostingExtraction(
+            posting_id=posting.id,
+            relevant=True,
+            seniority="mid",
+            skills=skills_by_posting.get(number, []),
+        )
+        for number, posting in enumerate(state["candidates"])
+    ]
+
+
+async def thin_state(relevant: int = 60, mentions: int = 5) -> dict[str, Any]:
+    """SQL in the first few postings, Python in fewer, no other skills."""
+    base = await state_after_aggregate(relevant=relevant)
+    skills = {n: ["SQL", "Python"] if n < 3 else ["SQL"] for n in range(mentions)}
+    return await state_after_aggregate(relevant=relevant, extractions=skill_rows(base, skills))
+
+
+async def test_skills_few_postings_mention_are_a_starting_point_not_a_lead(
+    fake_llm: FakeLLM,
+) -> None:
+    """Seen live: 'Lead with SQL, Power BI, Azure' when Azure was in 1 posting of 44."""
+    fake_llm.fail_everything()  # the template's own wording
+    brief = (await write_brief(await thin_state()))["brief"]
+
+    assert "Lead the job ad" not in brief.summary
+    assert brief.summary.endswith(
+        "No skill appears in 15% or more of the postings, so treat the most mentioned skills "
+        "(SQL, Python) as a starting point, not a requirement."
+    )
+    assert brief.recommendations.lead_skills == ["SQL", "Python"]
+    assert brief.recommendations.lead_skills_confidence == "Low"
+
+
+async def test_a_small_sample_says_why_its_skills_are_only_a_start(fake_llm: FakeLLM) -> None:
+    fake_llm.fail_everything()
+    brief = (await write_brief(await state_after_aggregate(relevant=10)))["brief"]
+
+    assert brief.summary.endswith(
+        "With only 10 relevant postings, treat the most mentioned skills (Python, SQL) as a "
+        "starting point, not a requirement."
+    )
+    assert brief.recommendations.lead_skills_confidence == "Low"
+
+
+async def test_only_skills_the_postings_back_are_recommended_to_lead_with(
+    fake_llm: FakeLLM,
+) -> None:
+    base = await state_after_aggregate()
+    skills = {n: ["SQL", "Python"] if n < 3 else ["SQL"] for n in range(60)}
+    state = await state_after_aggregate(extractions=skill_rows(base, skills))
+    brief = (await write_brief(state))["brief"]
+
+    assert brief.recommendations.lead_skills == ["SQL"], "Python is in 3 of 60, so Low"
+    assert brief.recommendations.lead_skills_confidence == "High"
+
+
+async def test_a_summary_that_says_lead_with_thin_skills_is_replaced(fake_llm: FakeLLM) -> None:
+    fake_llm.responders[BriefProse] = prose(
+        summary="Plenty of hiring. Lead the job ad with SQL.", lead_skills=["SQL"]
+    )
+    update = await write_brief(await thin_state())
+    brief = update["brief"]
+
+    assert "as a starting point, not a requirement." in brief.summary
+    assert "Lead the job ad" not in brief.summary
+    assert "1 piece(s) failed the checks" in update["run_notes"][0]

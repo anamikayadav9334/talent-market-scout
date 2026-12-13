@@ -74,15 +74,28 @@ def recommendation_lines(brief: MarketBrief) -> list[str]:
     else:
         low, high = money(band.low, band.currency), money(band.high, band.currency)
         pay = f"{low} to {high} a year (middle half of stated salaries)"
-    skills = ", ".join(advice.lead_skills) or "none stood out"
     return [
         "## Recommendations",
         "",
         f"- **Job title:** {advice.job_title}",
         f"- **Salary band:** {pay}",
-        f"- **Lead with:** {skills}",
+        skill_line(brief),
         "",
     ]
+
+
+def skill_line(brief: MarketBrief) -> str:
+    """'Lead with' when postings back the skills; otherwise only a starting point."""
+    advice = brief.recommendations
+    if not advice.lead_skills:
+        return "- **Lead with:** none stood out"
+    skills = ", ".join(advice.lead_skills)
+    if advice.lead_skills_confidence == "Low":
+        return (
+            f"- **Skills to consider:** {skills} _(low confidence: too few postings mention "
+            "them to call them requirements)_"
+        )
+    return f"- **Lead with:** {skills}"
 
 
 def insight_lines(brief: MarketBrief, postings: dict[str, Posting]) -> list[str]:

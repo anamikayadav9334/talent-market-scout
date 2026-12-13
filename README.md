@@ -194,7 +194,9 @@ Why these numbers:
   usually means mixed seniorities in one band, so it is never High. Below 5 stated salaries the
   brief says "insufficient salary data" and shows no median at all.
 - **Skill shares** need both a large base and a meaningful share, so one keyword in a handful of
-  ads is never presented as a market requirement.
+  ads is never presented as a market requirement. The same rule picks the lead skills: the brief
+  says "Lead with" only for skills at Medium or High. When none qualifies, it lists the most
+  mentioned under "Skills to consider", marked low confidence, as a starting point.
 - **Coverage.** Missing batches may not be random (for example, the freshest postings), so a
   partly analysed run is capped rather than trusted.
 

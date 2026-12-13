@@ -251,7 +251,7 @@ class BriefProse(BaseModel):
     summary: str = Field(description="2-3 sentences for a hiring manager.")
     insight_sentences: list[InsightSentence]
     outlook_reason: str = Field(description="One line explaining the given outlook label.")
-    lead_skills: list[str] = Field(description="Chosen only from the top skills given.")
+    lead_skills: list[str] = Field(description="Chosen only from the lead skill choices given.")
     job_title: str = Field(description="Chosen only from the top titles given.")
 
 
@@ -285,6 +285,11 @@ class Recommendations(BaseModel):
     job_title: str
     salary_band: SalaryBand
     lead_skills: list[str]
+    lead_skills_confidence: Confidence = Field(
+        default="Low",
+        description="The weakest confidence among lead_skills. Low means too few postings "
+        "mention them to call them requirements: a starting point only.",
+    )
 
 
 class HiringOutlook(BaseModel):

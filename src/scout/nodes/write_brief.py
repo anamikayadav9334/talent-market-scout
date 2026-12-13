@@ -8,6 +8,10 @@ model then rewrites the wording and picks lead skills and a job title. A model s
 kept only if every number in it also appears in Python's version; skills and titles must
 come from the stats. Confidence, counts, evidence, the salary band and the outlook label
 always come from MarketStats. If both models fail, the template ships as it is.
+
+Only skills with at least Medium confidence are recommended to lead the job ad with. If no
+top skill reaches Medium, the most mentioned ones are named as a starting point instead, and
+a summary that still tells the reader to lead with them is replaced by the template's.
 """
 
 import logging
@@ -22,11 +26,14 @@ from scout.config import (
     MIN_CANDIDATES,
     RECENT_DAYS_SHORT,
     SALARY_MIN_POSTINGS,
+    SKILL_MEDIUM_MIN_RELEVANT,
+    SKILL_MEDIUM_MIN_SHARE,
     SUPPORTED_COUNTRIES,
 )
 from scout.render import count, money, percent, rate
 from scout.schemas import (
     BriefProse,
+    Confidence,
     HiringOutlook,
     Insight,
     InsightSentence,
@@ -44,6 +51,8 @@ from scout.stats import DEMAND, EMPLOYERS, SALARY, skill_key, volume_is_estimate
 logger = logging.getLogger(__name__)
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# Advice to lead the job ad with a skill ("lead with", "lead the job ad"), not a "Lead" title.
+LEAD_ADVICE = re.compile(r"\blead\s+(?:with|the|your|its|job)\b", re.IGNORECASE)
 
 
 async def write_brief(state: AgentState) -> dict:
@@ -70,6 +79,7 @@ async def write_brief(state: AgentState) -> dict:
                 low=market.salary.p25, high=market.salary.p75, currency=market.salary.currency
             ),
             lead_skills=final.lead_skills,
+            lead_skills_confidence=weakest_level(market, final.lead_skills),
         ),
         outlook=HiringOutlook(label=market.outlook_label, reason=final.outlook_reason),
         run_notes=run_notes(state, market, request, area, errors),
@@ -84,9 +94,10 @@ def template_prose(
     market: MarketStats, request: ParsedRequest, search_plan: SearchPlan, area: str
 ) -> BriefProse:
     """The whole brief in plain Python wording; used as is if the models fail."""
-    skills = [skill.name for skill in market.skills[:LEAD_SKILLS]]
+    choices, backed = lead_choices(market)
+    skills = choices[:LEAD_SKILLS]
     return BriefProse(
-        summary=template_summary(market, request, search_plan, area, skills),
+        summary=template_summary(market, request, search_plan, area, skills, backed),
         insight_sentences=insight_drafts(market),
         outlook_reason=template_reason(market),
         lead_skills=skills,
@@ -184,6 +195,7 @@ def template_summary(
     search_plan: SearchPlan,
     area: str,
     skills: list[str],
+    backed: bool,
 ) -> str:
     """Two or three sentences: how much hiring, what it pays, what to do."""
     role, searched = request.normalised_title, search_plan.max_days_old
@@ -207,7 +219,7 @@ def template_summary(
         )
     else:
         pay = "Too few postings state pay to recommend a salary band."
-    lead = f" Lead the job ad with {', '.join(skills)}." if skills else ""
+    lead = lead_sentence(market, skills, backed)
     weekly, window = rate(market.demand.postings_per_week), market.demand.window_days
     if volume_is_estimated(market):
         volume = (
@@ -221,6 +233,49 @@ def template_summary(
             f"last {window} days, about {weekly} a week."
         )
     return f"{volume} {pay}{lead}"
+
+
+def lead_sentence(market: MarketStats, skills: list[str], backed: bool) -> str:
+    """What to lead the job ad with, or why the most mentioned skills are only a start."""
+    if not skills:
+        return ""
+    named = ", ".join(skills)
+    if backed:
+        return f" Lead the job ad with {named}."
+    if market.relevant < SKILL_MEDIUM_MIN_RELEVANT:
+        plural = "" if market.relevant == 1 else "s"
+        why = f"With only {count(market.relevant)} relevant posting{plural},"
+    else:
+        share = percent(SKILL_MEDIUM_MIN_SHARE)
+        why = f"No skill appears in {share} or more of the postings, so"
+    return (
+        f" {why} treat the most mentioned skills ({named}) as a starting point, not a requirement."
+    )
+
+
+def lead_choices(market: MarketStats) -> tuple[list[str], bool]:
+    """The skills a job ad may lead with, and whether postings back them (Medium or better).
+
+    When no top skill reaches Medium, every top skill is a choice, but only as a starting point.
+    """
+    backed = [skill.name for skill in market.skills if skill_level(market, skill.name) != "Low"]
+    if backed:
+        return backed, True
+    return [skill.name for skill in market.skills], False
+
+
+def skill_level(market: MarketStats, name: str) -> Confidence:
+    """A top skill's confidence, as its insight shows it."""
+    return market.confidence.get(skill_key(name), "Low")
+
+
+def weakest_level(market: MarketStats, skills: list[str]) -> Confidence:
+    """The lowest confidence among the skills; Low when there are none."""
+    levels = {skill_level(market, name) for name in skills}
+    for level in ("Low", "Medium", "High"):
+        if level in levels:
+            return level
+    return "Low"
 
 
 def template_reason(market: MarketStats) -> str:
@@ -276,6 +331,7 @@ def brief_data(
     market: MarketStats, request: ParsedRequest, area: str, template: BriefProse, state: AgentState
 ) -> dict:
     """The small JSON the model sees: drafts, label, signals and the lists to choose from."""
+    choices, backed = lead_choices(market)
     return {
         "role": request.normalised_title,
         "location": area,
@@ -288,7 +344,8 @@ def brief_data(
             "signals_0_to_2": market.outlook_signals,
             "reason_draft": template.outlook_reason,
         },
-        "top_skills": [skill.name for skill in market.skills],
+        "lead_skill_choices": choices,
+        "skills_evidence": "solid" if backed else "thin",
         "top_titles": [title.name for title in market.top_titles],
     }
 
@@ -313,8 +370,13 @@ def settle_prose(
         + [sentence.text for sentence in template.insight_sentences]
     )
     summary, reason = prose.summary, prose.outlook_reason
-    lead_skills = known_skills(prose.lead_skills, market) or template.lead_skills
-    if not uses_known_numbers(summary, template_text) or not names_a_skill(summary, lead_skills):
+    choices, backed = lead_choices(market)
+    lead_skills = known_skills(prose.lead_skills, choices) or template.lead_skills
+    if (
+        not uses_known_numbers(summary, template_text)
+        or not names_a_skill(summary, lead_skills)
+        or (not backed and LEAD_ADVICE.search(summary))
+    ):
         # The template summary names its own lead skills, so keep those with it.
         summary, lead_skills, rejected = template.summary, template.lead_skills, rejected + 1
     if not uses_known_numbers(reason, template_text):
@@ -338,10 +400,10 @@ def names_a_skill(summary: str, lead_skills: list[str]) -> bool:
     return not lead_skills or any(skill.lower() in summary.lower() for skill in lead_skills)
 
 
-def known_skills(chosen: list[str], market: MarketStats) -> list[str]:
-    """The model's lead skills that really are top skills, in the stats' spelling."""
-    top = {skill.name.lower(): skill.name for skill in market.skills}
-    picked = [top[name.strip().lower()] for name in chosen if name.strip().lower() in top]
+def known_skills(chosen: list[str], choices: list[str]) -> list[str]:
+    """The model's lead skills that are among the choices, in the stats' spelling."""
+    allowed = {name.lower(): name for name in choices}
+    picked = [allowed[name.strip().lower()] for name in chosen if name.strip().lower() in allowed]
     return list(dict.fromkeys(picked))[:LEAD_SKILLS]
 
 

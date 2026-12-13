@@ -266,10 +266,15 @@ def recommendations_html(brief: MarketBrief, stats: MarketStats) -> str:
     else:
         pay = f"{money(band.low, band.currency)} to {money(band.high, band.currency)} a year"
         pay_note = "middle 50% of stated pay"
+    thin = bool(advice.lead_skills) and advice.lead_skills_confidence == "Low"
     items = [
         ("Job title", advice.job_title, title_note(advice.job_title, stats)),
         ("Salary band", pay, pay_note),
-        ("Lead skills", ", ".join(advice.lead_skills) or "No skill stood out", ""),
+        (
+            "Skills to consider" if thin else "Lead skills",
+            ", ".join(advice.lead_skills) or "No skill stood out",
+            "low confidence · few postings mention them" if thin else "",
+        ),
     ]
     cells = "".join(
         f'<div><span class="scout-recs-label">{label}</span>'

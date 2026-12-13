@@ -185,13 +185,15 @@ def fake_analyse(messages: list[BaseMessage]) -> BatchExtraction:
 def fake_brief(messages: list[BaseMessage]) -> BriefProse:
     """Reuses the drafts' own wording, as a careful model would."""
     data = json.loads(tagged(messages[-1].content, "brief_data"))
+    skills = ", ".join(data["lead_skill_choices"][:3])
+    action = "Lead with" if data["skills_evidence"] == "solid" else "Start from the most mentioned:"
     return BriefProse(
-        summary=f"Hiring brief for {data['role']}. Lead with {', '.join(data['top_skills'][:3])}.",
+        summary=f"Hiring brief for {data['role']}. {action} {skills}.",
         insight_sentences=[
             InsightSentence(metric_key=draft["metric_key"], text=draft["text"])
             for draft in data["insight_drafts"]
         ],
         outlook_reason="Based on the demand signals.",
-        lead_skills=data["top_skills"][:3],
+        lead_skills=data["lead_skill_choices"][:3],
         job_title=data["top_titles"][0] if data["top_titles"] else data["role"],
     )
