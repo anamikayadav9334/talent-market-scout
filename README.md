@@ -13,6 +13,7 @@ If the request is ambiguous ("Engineer, Texas"), the agent pauses and asks one t
 questions, then resumes from the same point. It can also pause for you to approve the search
 plan. It runs as a web app (Streamlit) or from the command line.
 
+
 ![The request screen: a hiring request field with the Scout the market button, dropdowns for seniority, work mode and currency, and two example requests](docs/request-screen.png)
 
 Two real runs are committed under [`samples/`](samples/):
