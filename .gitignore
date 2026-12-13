@@ -20,4 +20,7 @@ output/
 # Local UI design references, kept out of the repo
 Talent Scout UI Flow*.html
 
+# Local video material (the workflow diagram page)
+Workflow - the agent graph.html
+
 .DS_Store
