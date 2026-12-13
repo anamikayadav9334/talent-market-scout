@@ -49,7 +49,7 @@ flowchart TD
     direct_fetch --> clean
     clean --> R5{route_after_clean}
     R5 -- "candidates < 30, retries < 2" --> broaden
-    R5 -- "candidates ≥ 1" -->|Send × N| analyse_batch
+    R5 -- "candidates ≥ 1, Send × N" --> analyse_batch
     R5 -- "zero candidates, retries used" --> aggregate
     broaden --> fetch_agent
     analyse_batch --> aggregate
