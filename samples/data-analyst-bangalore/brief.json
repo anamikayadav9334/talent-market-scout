@@ -1,104 +1,102 @@
 {
   "role": "Data Analyst",
   "location": "Bangalore (within 25 km)",
-  "generated_at": "2026-12-12T14:10:21.491701Z",
-  "summary": "We observed 44 relevant postings in Bangalore (within 25 km) over the last 30 days, offering a middle salary range of INR 1,100,000 to INR 1,450,000 a year. Lead the job ad with SQL, Power BI, Azure.",
+  "generated_at": "2026-12-13T16:57:19.671937Z",
+  "summary": "We found 50 relevant Data Analyst postings in Bangalore (within 25 km) over the last 30 days, though too few listings state pay to recommend a salary band. Because the skills evidence is thin, treat SQL, Python, and Power BI as the most mentioned skills and only a starting point.",
   "insights": [
     {
-      "text": "44 relevant postings over the last 30 days, about 10 a week; 32% were posted in the last 7 days.",
-      "confidence": "Medium",
-      "n_postings": 44,
+      "text": "50 relevant postings over the last 30 days, about 12 a week; 42% were posted in the last 7 days.",
+      "confidence": "High",
+      "n_postings": 50,
       "metric_key": "demand",
       "evidence_ids": [
-        "6000805333",
-        "6000805227",
-        "6000804540",
-        "5997996462",
-        "5996767200"
+        "6002220974",
+        "6002218969",
+        "6001429083",
+        "6000814523",
+        "6000805333"
       ]
     },
     {
-      "text": "39 employers are hiring; Smiths Detection has the most postings (2).",
-      "confidence": "Medium",
-      "n_postings": 44,
+      "text": "44 employers are hiring; Eurofins GSC IT DC has the most postings (3).",
+      "confidence": "High",
+      "n_postings": 50,
       "metric_key": "employers",
       "evidence_ids": [
+        "5988869393",
+        "6002220974",
+        "5999171090",
         "5996767200",
-        "5993356835",
-        "5992075787",
-        "5988869388",
-        "5964494066"
+        "5993356835"
       ]
     },
     {
-      "text": "The median stated salary is INR 1,100,000 a year; the middle half pay INR 1,100,000 to INR 1,450,000, from 5 postings that state pay (11% of relevant postings).",
+      "text": "Only 3 postings state pay, too few for a salary figure (at least 5 are needed).",
       "confidence": "Low",
-      "n_postings": 5,
+      "n_postings": 3,
       "metric_key": "salary",
-      "evidence_ids": [
-        "5964494066",
-        "5963084588",
-        "5997996462",
-        "5987233012",
-        "5967974292"
-      ]
+      "evidence_ids": []
     },
     {
-      "text": "SQL is asked for in 9% of relevant postings (4).",
+      "text": "SQL is asked for in 12% of relevant postings (6).",
       "confidence": "Low",
-      "n_postings": 44,
+      "n_postings": 50,
       "metric_key": "skill:SQL",
       "evidence_ids": [
         "6000805227",
+        "5998119869",
         "5996767200",
-        "5983734064",
-        "5979867013"
-      ]
-    },
-    {
-      "text": "Power BI is asked for in 5% of relevant postings (2).",
-      "confidence": "Low",
-      "n_postings": 44,
-      "metric_key": "skill:Power BI",
-      "evidence_ids": [
-        "5996767200",
+        "5993596793",
         "5983734064"
       ]
     },
     {
-      "text": "Azure is asked for in 2% of relevant postings (1).",
+      "text": "Python is asked for in 6% of relevant postings (3).",
       "confidence": "Low",
-      "n_postings": 44,
-      "metric_key": "skill:Azure",
+      "n_postings": 50,
+      "metric_key": "skill:Python",
       "evidence_ids": [
-        "5967974292"
+        "6000805227",
+        "5998119869",
+        "5993596793"
+      ]
+    },
+    {
+      "text": "Power BI is asked for in 4% of relevant postings (2).",
+      "confidence": "Low",
+      "n_postings": 50,
+      "metric_key": "skill:Power BI",
+      "evidence_ids": [
+        "5996767200",
+        "5983734064"
       ]
     }
   ],
   "recommendations": {
     "job_title": "Data Analyst",
     "salary_band": {
-      "low": 1100000.0,
-      "high": 1450000.0,
+      "low": null,
+      "high": null,
       "currency": "INR",
       "period": "annual"
     },
     "lead_skills": [
       "SQL",
-      "Power BI",
-      "Azure"
-    ]
+      "Python",
+      "Power BI"
+    ],
+    "lead_skills_confidence": "Low"
   },
   "outlook": {
     "label": "Favourable",
-    "reason": "Demand is moderate (about 10 postings a week from 39 employers), so a fair offer should attract candidates."
+    "reason": "Demand is moderate (about 12 postings a week from 44 employers), so a fair offer should attract candidates."
   },
   "run_notes": {
     "questions_and_answers": [],
-    "postings_fetched": 70,
-    "candidates": 66,
-    "relevant": 44,
-    "analysed": 66,
+    "postings_fetched": 69,
+    "candidates": 65,
+    "relevant": 50,
+    "analysed": 65,
     "dropped": {
       "duplicate id": 3,
       "duplicate repost": 1

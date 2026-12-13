@@ -22,8 +22,8 @@ Two real runs are committed under [`samples/`](samples/):
 
 | Request | Questions | Result |
 |---------|-----------|--------|
-| [Data Analyst, Bangalore](samples/data-analyst-bangalore/brief.md) | none (clear) | 44 relevant postings, all Adzuna had (about 10 a week), middle half of stated pay INR 1,100,000–1,450,000, outlook **Favourable** |
-| [Engineer, Texas](samples/engineer-texas/brief.md) | 2 ([asked and answered](samples/engineer-texas/questions.md)) | an estimated 1,385 relevant Software Engineer postings in 30 days (about 323 a week) from 1,616 matches, 131 relevant among the newest 200; USD 128,950–170,000, outlook **Competitive** |
+| [Data Analyst, Bangalore](samples/data-analyst-bangalore/brief.md) | none (clear) | 50 relevant postings, all Adzuna had (about 12 a week); only 3 state pay, so the brief gives no salary band and says why; skills only a starting point (Low); outlook **Favourable** |
+| [Engineer, Texas](samples/engineer-texas/brief.md) | 2 ([asked and answered](samples/engineer-texas/questions.md)) | an estimated 1,509 relevant Software Engineer postings in 30 days (about 352 a week) from 1,750 matches, 163 relevant among the newest 200; USD 135,000–169,050; outlook **Competitive** |
 
 ---
 

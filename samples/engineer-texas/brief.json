@@ -1,105 +1,106 @@
 {
   "role": "Software Engineer",
   "location": "Texas",
-  "generated_at": "2026-12-12T14:12:48.752789Z",
-  "summary": "Recent hiring activity shows an estimated 1,385 relevant Software Engineer postings in Texas over the last 30 days, offering a middle salary range of USD 128,950 to USD 170,000 a year. Lead the job ad with AWS, Java, C#.",
+  "generated_at": "2026-12-13T16:59:23.757361Z",
+  "summary": "An estimated 1,509 postings appeared over the last 30 days, offering a middle salary range of USD 135,000 to USD 169,050 a year. Review the market metrics and treat the most mentioned skills (Python, Java, .NET) as a starting point.",
   "insights": [
     {
-      "text": "Adzuna lists 1,616 matching ads from the last 30 days, an estimated 1,385 of them relevant (about 323 a week); the other figures come from the newest 131.",
+      "text": "Adzuna lists 1,750 matching ads from the last 30 days, an estimated 1,509 of them relevant (about 352 a week); the other figures come from the newest 163.",
       "confidence": "High",
-      "n_postings": 131,
+      "n_postings": 163,
       "metric_key": "demand",
       "evidence_ids": [
-        "6001209512",
-        "6001194946",
-        "6001194900",
-        "6001190820",
-        "6001173042"
+        "6002542882",
+        "6002499495",
+        "6002497719",
+        "6002443972",
+        "6002443495"
       ]
     },
     {
-      "text": "66 employers are hiring; Oracle has the most postings (16).",
+      "text": "80 employers are hiring; Oracle has the most postings (12).",
       "confidence": "High",
-      "n_postings": 131,
+      "n_postings": 163,
       "metric_key": "employers",
       "evidence_ids": [
-        "6001140569",
-        "6001173042",
-        "6000451682",
-        "6000570381",
-        "5999235839"
+        "6002497719",
+        "6002269003",
+        "6002047540",
+        "6001433401",
+        "6000451682"
       ]
     },
     {
-      "text": "The median stated salary is USD 140,400 a year; the middle half pay USD 128,950 to USD 170,000, from 41 postings that state pay (33% of relevant postings).",
+      "text": "The median stated salary is USD 142,750 a year; the middle half pay USD 135,000 to USD 169,050, from 47 postings that state pay (30% of relevant postings).",
       "confidence": "High",
-      "n_postings": 41,
+      "n_postings": 47,
       "metric_key": "salary",
       "evidence_ids": [
-        "6000570306",
-        "6000565298",
-        "6000451682",
-        "6000451685",
-        "6000451679"
+        "5999247249",
+        "6001359358",
+        "5999538581",
+        "6002253282",
+        "6002047540"
       ]
     },
     {
-      "text": "AWS is asked for in 11% of relevant postings (14).",
+      "text": "Python is asked for in 10% of relevant postings (17).",
       "confidence": "Low",
-      "n_postings": 131,
-      "metric_key": "skill:AWS",
+      "n_postings": 163,
+      "metric_key": "skill:Python",
       "evidence_ids": [
-        "6001190820",
-        "6000775212",
-        "6000646528",
-        "6000583425",
-        "6000570306"
+        "6002336821",
+        "6002285799",
+        "6002176116",
+        "6002047540",
+        "6002045330"
       ]
     },
     {
-      "text": "Java is asked for in 8% of relevant postings (11).",
+      "text": "Java is asked for in 9% of relevant postings (15).",
       "confidence": "Low",
-      "n_postings": 131,
+      "n_postings": 163,
       "metric_key": "skill:Java",
       "evidence_ids": [
-        "6000775212",
-        "6000620031",
-        "6000583425",
-        "6000570381",
-        "6000563872"
+        "6002285799",
+        "6002269003",
+        "6002047594",
+        "6002041349",
+        "6001444797"
       ]
     },
     {
-      "text": "C# is asked for in 5% of relevant postings (7).",
+      "text": ".NET is asked for in 8% of relevant postings (13).",
       "confidence": "Low",
-      "n_postings": 131,
-      "metric_key": "skill:C#",
+      "n_postings": 163,
+      "metric_key": "skill:.NET",
       "evidence_ids": [
-        "6001163642",
-        "6000451682",
-        "6000451685",
-        "6000451679",
-        "6000451678"
+        "6002336821",
+        "6002259707",
+        "6002042153",
+        "6001431962",
+        "6000994710"
       ]
     }
   ],
   "recommendations": {
-    "job_title": "Software Engineer",
+    "job_title": "Senior Software Engineer",
     "salary_band": {
-      "low": 128950.0,
-      "high": 170000.0,
+      "low": 135000.0,
+      "high": 169050.0,
       "currency": "USD",
       "period": "annual"
     },
     "lead_skills": [
-      "AWS",
+      "Python",
       "Java",
-      "C#"
-    ]
+      ".NET"
+    ],
+    "lead_skills_confidence": "Low"
   },
   "outlook": {
     "label": "Competitive",
-    "reason": "66 employers post about 323 roles a week, so candidates have choice."
+    "reason": "80 employers post about 352 roles a week, so candidates have choice."
   },
   "run_notes": {
     "questions_and_answers": [
@@ -113,20 +114,19 @@
       }
     ],
     "postings_fetched": 200,
-    "candidates": 183,
-    "relevant": 131,
-    "analysed": 183,
+    "candidates": 170,
+    "relevant": 163,
+    "analysed": 170,
     "dropped": {
-      "duplicate id": 9,
-      "duplicate repost": 7,
-      "title has an excluded term": 1,
-      "salary estimated by Adzuna, not stated by the employer": 88,
+      "duplicate id": 14,
+      "duplicate repost": 16,
+      "salary estimated by Adzuna, not stated by the employer": 114,
       "salary outlier (beyond 1.5 x IQR)": 2
     },
     "retries_used": 0,
     "assumptions": [
       "Search area: Texas; searched postings from the last 30 days.",
-      "Adzuna lists 1,616 matching ads for these searches over the last 30 days (an ad found by two searches counts twice), but only the newest 200 were downloaded. The weekly rate scales each search's count by the share of its own downloads that were unique, matched the title and were judged relevant, which assumes older ads are like newer ones. Skills, salaries and employers come from the downloaded postings only.",
+      "Adzuna lists 1,750 matching ads for these searches over the last 30 days (an ad found by two searches counts twice), but only the newest 200 were downloaded. The weekly rate scales each search's count by the share of its own downloads that were unique, matched the title and were judged relevant, which assumes older ads are like newer ones. Skills, salaries and employers come from the downloaded postings only.",
       "Pay is per year; hourly, daily and monthly pay was converted at 2,080 hours, 260 days or 12 months a year. Salaries Adzuna estimated were not used.",
       "All seniority levels are included.",
       "Skills come from the short extract of each ad the job API shares (about 500 characters), so skill shares understate how often a skill is asked for.",
