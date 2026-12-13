@@ -18,7 +18,7 @@ LOCAL_CURRENCY = "Local"
 ANY = "Any"  # the seniority and work mode option meaning no preference
 SENIORITY_OPTIONS = ["Junior", "Mid", "Senior", "Lead"]
 WORK_MODES = ["On-site", "Remote"]
-EXAMPLES = ("Data Analyst, Bangalore", "Engineer, Texas")
+EXAMPLES = ("Software Engineer, Bangalore", "Engineer, Texas")
 # The request card's fields, kept while the other screens are shown (see keep_fields)
 KEPT_FIELDS = ("request_text", "seniority", "work_mode", "currency", "user_name")
 PRODUCT_NAME = "Talent Market Scout Agent"

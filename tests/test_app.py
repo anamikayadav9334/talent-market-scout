@@ -55,10 +55,10 @@ def test_clear_request_shows_the_brief(fake_services: FakeLLM) -> None:
 
     assert not app.exception
     assert app.session_state["phase"] == "done"
-    assert app.session_state["request_label"] == "Data Analyst, Bangalore"
+    assert app.session_state["request_label"] == "Software Engineer, Bangalore"
     assert not app.text_input, "the request card gives way to the brief"
     page = html_text(app)
-    assert "Hiring outlook" in page and "Data Analyst" in page
+    assert "Hiring outlook" in page and "Software Engineer" in page
     assert [panel.label for panel in app.expander][:2] == ["Run notes", "Decision trail"]
     assert [tile.label for tile in app.metric] == [
         "Relevant postings",
@@ -82,7 +82,7 @@ def test_new_brief_returns_to_the_request_card_with_its_choices(fake_services: F
     assert not app.exception
     assert app.session_state["phase"] == "input"
     assert "Know the market before you hire." in html_text(app)
-    assert app.text_input(key="request_text").value == "Data Analyst, Bangalore"
+    assert app.text_input(key="request_text").value == "Software Engineer, Bangalore"
     assert app.text_input(key="user_name").value == "Luck", "kept while the brief was shown"
     assert app.selectbox(key="work_mode").value == "Remote"
     assert app.selectbox(key="seniority").value == "Any", "an unset level still reads Any"
@@ -203,7 +203,7 @@ def test_examples_use_the_dropdown_choices(
     app.button(key="example_0").click().run()
 
     assert not app.exception
-    assert requests == ["Data Analyst, Bangalore. Seniority: senior."]
+    assert requests == ["Software Engineer, Bangalore. Seniority: senior."]
 
 
 def test_run_limit_disables_new_runs(fake_services: FakeLLM) -> None:
